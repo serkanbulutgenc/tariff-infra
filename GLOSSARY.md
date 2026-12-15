@@ -75,3 +75,7 @@ _Avoid_: VAT
 **Damga Vergisi (DV)**:
 Beyanname başına uygulanan, GTİP'ten bağımsız yükümlülük. MVP hesap toplamına dahil edilmez; yalnızca bilgi notu olarak anılır.
 _Avoid_: Stamp tax
+
+**Menşe Grubu**:
+Aynı gümrük vergisi oranının uygulandığı ülkeler kümesi (örn. "Diğer Ülkeler", "AB/BK"). Her Cetvel Sürümü kendi kapalı Menşe Grubu sözlüğünü taşır; "Diğer Ülkeler" her zaman vardır ve genel orandır.
+_Avoid_: Ülke grubu, menşe ülkesi, sütun
