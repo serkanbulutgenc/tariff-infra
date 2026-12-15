@@ -23,8 +23,12 @@ Bir Cetvel Sürümü'ndeki Bölüm → Fasıl → Pozisyon → Alt Pozisyon → 
 _Avoid_: Tarife listesi, kategori ağacı
 
 **Bölüm**:
-Tarife Ağacı'nın en üst düzeyi; Fasılları gruplar (21 bölüm vardır).
+Tarife Ağacı'nın en üst düzeyi; Fasılları gruplar (21 bölüm vardır). Kodu yoktur; Sürüm içinde Bölüm No ile tanımlanır.
 _Avoid_: Kategori, section
+
+**Bölüm No**:
+Bir Bölüm'ü Sürüm içinde tanımlayan sıra numarası (1–21). Kod değildir: Bölüm No 10–21, aynı rakamlı Fasıl kodlarıyla karışmaz çünkü ayrı bir kimlik uzayındadır.
+_Avoid_: Bölüm kodu
 
 **Fasıl**:
 İki haneli kodla tanımlanan düzey; Pozisyonları gruplar.
@@ -43,7 +47,7 @@ Tarife Ağacı'nın yaprağı olan, on iki haneli kodla tanımlanan eşya kalemi
 _Avoid_: Tarife kodu, HS kodu, gtip numarası (genel anlamda "GTİP kodu" serbesttir)
 
 **Kodlu Düğüm**:
-Tarife Ağacı'nda kendi kodu olan düğüm (Bölüm, Fasıl, Pozisyon, Alt Pozisyon, GTİP). Kimliği sürüm ve kodla belirlenir; yıllar arası karşılaştırma yalnızca Kodlu Düğümler üzerinden yapılır.
+Tarife Ağacı'nda kendi kodu olan düğüm (Fasıl, Pozisyon, Alt Pozisyon, GTİP). Kimliği sürüm ve kodla belirlenir; yıllar arası karşılaştırma yalnızca Kodlu Düğümler üzerinden yapılır. Bölüm Kodlu Düğüm değildir.
 _Avoid_: Normal düğüm
 
 **Gruplama Satırı**:
