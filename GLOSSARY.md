@@ -53,3 +53,25 @@ _Avoid_: Boş kodlu pozisyon, ara başlık
 **Kod**:
 Bir Kodlu Düğüm'ü tanımlayan, yalnızca rakamlardan oluşan metin; baştaki sıfırlar anlamlıdır. Noktalı yazım yalnızca gösterim biçimidir.
 _Avoid_: Numara, kod numarası
+
+### Vergiler ve yükümlülükler
+
+**Gümrük Vergisi (GV)**:
+Bir GTİP için menşe grubuna göre belirlenen, İthalat Rejimi Kararı listelerinden gelen temel vergi. "Diğer Ülkeler" (`DÜ`) grubunun oranı genel orandır.
+_Avoid_: Tarife oranı, duty
+
+**İlave Gümrük Vergisi (İGV)**:
+Gümrük Vergisi'ne ek olarak ayrı kararlarla getirilen vergi. Ek Mali Yükümlülük ile aynı şey değildir. Elimizdeki kaynak dosyalarda bulunmaz.
+_Avoid_: EMY, ek vergi
+
+**Ek Mali Yükümlülük (EMY)**:
+İthalat Rejimi Kararı listelerinde ayrı bir yükümlülük olarak geçen kalem (III ve IV sayılı listelerde sütun, diğerlerinde dipnot). İlave Gümrük Vergisi ile aynı şey değildir.
+_Avoid_: İGV, ilave vergi
+
+**KDV**:
+Katma değer vergisi. MVP'de GTİP'e bağlı değildir; kullanıcı oranı seçer.
+_Avoid_: VAT
+
+**Damga Vergisi (DV)**:
+Beyanname başına uygulanan, GTİP'ten bağımsız yükümlülük. MVP hesap toplamına dahil edilmez; yalnızca bilgi notu olarak anılır.
+_Avoid_: Stamp tax
