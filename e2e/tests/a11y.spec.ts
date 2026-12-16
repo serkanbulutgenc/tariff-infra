@@ -7,6 +7,8 @@ const pages = [
 	["section", "/bolum/1"],
 	["heading", "/tarife/0101"],
 	["GTİP", "/tarife/010129100000"],
+	// The widest rates table: it has the EMY column.
+	["GTİP with EMY", "/tarife/090210000000"],
 	["about", "/hakkinda"],
 ] as const;
 
