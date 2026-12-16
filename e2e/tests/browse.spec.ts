@@ -34,3 +34,9 @@ test("a visitor browses from the home page to a GTİP", async ({ page }) => {
 	);
 	expect(errors).toEqual([]);
 });
+
+test("bare /admin reaches Django", async ({ page }) => {
+	await page.goto("/admin");
+
+	await expect(page).toHaveURL(/\/admin\/login\//);
+});
