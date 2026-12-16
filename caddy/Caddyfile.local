@@ -1,0 +1,11 @@
+:80 {
+	# /static/ is the admin's styling, served by django through whitenoise.
+	@django path /api/* /admin/* /static/*
+	handle @django {
+		# Django's ALLOWED_HOSTS lists "localhost", with or without the port.
+		reverse_proxy django:5000
+	}
+	handle {
+		reverse_proxy front:3000
+	}
+}

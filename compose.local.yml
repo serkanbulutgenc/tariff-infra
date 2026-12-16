@@ -1,0 +1,102 @@
+# The whole stack from the app images, for local runs and the end-to-end tests.
+# Every credential here is a throwaway: this file is never used in production.
+name: tariff-local
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: tariff
+      POSTGRES_USER: tariff
+      POSTGRES_PASSWORD: local-only
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U tariff -d tariff']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: 'false'
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fs "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"']
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  migrate:
+    image: &back-image ${BACK_IMAGE:-ghcr.io/serkanbulutgenc/tariff-back:main}
+    environment: &back-environment
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DJANGO_SECRET_KEY: local-only-not-a-secret
+      DJANGO_ADMIN_URL: admin/
+      # "django" is the front end's internal calls, "localhost" the health check.
+      DJANGO_ALLOWED_HOSTS: localhost,django
+      # The local proxy serves plain HTTP.
+      DJANGO_SECURE_SSL_REDIRECT: 'False'
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: '5432'
+      POSTGRES_DB: tariff
+      POSTGRES_USER: tariff
+      POSTGRES_PASSWORD: local-only
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+    command: python manage.py migrate --noinput
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  django:
+    image: *back-image
+    environment: *back-environment
+    command: /start
+    volumes:
+      # The synthetic data, from a tariff-back checkout matching the image.
+      - ${TARIFF_BACK_DIR:-../tariff-back}/tests/fixtures/synthetic:/data:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request as u; u.urlopen(u.Request(
+          "http://localhost:5000/api/health/",
+          headers={"X-Forwarded-Proto": "https"}), timeout=5)
+      interval: 5s
+      timeout: 10s
+      retries: 24
+
+  front:
+    image: ${FRONT_IMAGE:-ghcr.io/serkanbulutgenc/tariff-front:main}
+    environment:
+      API_INTERNAL_URL: http://django:5000
+    healthcheck:
+      # Any answer counts (this path is a 404): pages fail until data is
+      # published, and the import waits for this check.
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch("http://127.0.0.1:3000/_alive").then(() => process.exit(0), () => process.exit(1))
+      interval: 5s
+      timeout: 10s
+      retries: 24
+
+  # Stands in for the server's Caddy: one origin for the API and the pages.
+  proxy:
+    image: caddy:2
+    ports:
+      - '127.0.0.1:${PROXY_PORT:-8080}:80'
+    volumes:
+      - ./caddy/Caddyfile.local:/etc/caddy/Caddyfile:ro
+    depends_on:
+      django:
+        condition: service_healthy
+      front:
+        condition: service_healthy
