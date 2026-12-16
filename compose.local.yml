@@ -35,8 +35,8 @@ services:
       DJANGO_ADMIN_URL: admin/
       # "django" is the front end's internal calls, "localhost" the health check.
       DJANGO_ALLOWED_HOSTS: localhost,django
-      # The local proxy serves plain HTTP.
-      DJANGO_SECURE_SSL_REDIRECT: 'False'
+      # The local proxy serves plain HTTP. Set True to check that /api/ is exempt.
+      DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-False}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: '5432'
       POSTGRES_DB: tariff
