@@ -37,10 +37,18 @@ The containers are named by compose, so these need no image tags:
 
 ```sh
 docker cp tree.json tariff-tariff-django-1:/tmp/tree.json
+docker cp rates.csv tariff-tariff-django-1:/tmp/rates.csv
+docker cp groups.csv tariff-tariff-django-1:/tmp/groups.csv
 docker exec tariff-tariff-django-1 python manage.py import_tariff /tmp/tree.json --edition 2026 --dry-run
 docker exec tariff-tariff-django-1 python manage.py import_tariff /tmp/tree.json --edition 2026
+docker exec tariff-tariff-django-1 python manage.py import_rates /tmp/rates.csv --edition 2026 --dry-run
+docker exec tariff-tariff-django-1 python manage.py import_rates /tmp/rates.csv --edition 2026
 docker exec tariff-tariff-django-1 python manage.py publish_edition 2026
 ```
+
+`import_rates` reads `groups.csv` from the directory of `rates.csv`. Its dry run
+checks the codes against the imported tree. Publishing is refused until the
+edition has both; importing the tree again removes the rates.
 
 ## Rehearsing a deploy
 
