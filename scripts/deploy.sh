@@ -186,7 +186,7 @@ main() {
   log "not healthy; returning to back $back, front $front, infra $previous_infra"
   checkout "$previous_infra"
   # No migrate: migrations stay compatible with the release before them.
-  switch || die "the earlier release is not healthy either"
+  switch || die "could not restore the earlier release cleanly; check the site"
   die "rolled back; the new release was not healthy"
 }
 

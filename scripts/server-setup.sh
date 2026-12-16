@@ -75,6 +75,9 @@ fi
 echo "5. Caddy"
 caddy=$(setting CADDY_CONTAINER)
 sites=$(setting CADDY_SITES_DIR)
+caddyfile=$(setting CADDY_CONFIG)
+caddyfile=${caddyfile:-/etc/caddy/Caddyfile}
+inside=${caddyfile%/*}/sites
 if [[ -z $caddy || -z $sites ]]; then
   todo "set CADDY_CONTAINER (see: docker ps) and CADDY_SITES_DIR first"
 else
@@ -88,17 +91,17 @@ else
   else
     todo "as root: mkdir -p $sites && chown $USER $sites"
   fi
-  if docker exec "$caddy" grep -q '^import sites/\*\.caddy' /etc/caddy/Caddyfile; then
+  if docker exec "$caddy" grep -q '^import sites/\*\.caddy' "$caddyfile"; then
     ok "Caddyfile imports sites/*.caddy"
   else
     todo "as root, add this line to Caddy's Caddyfile: import sites/*.caddy"
   fi
   # A marker written on the host must be visible to Caddy.
   marker=$sites/.setup-check
-  if [[ -w $sites ]] && : >"$marker" && docker exec "$caddy" test -e /etc/caddy/sites/.setup-check; then
-    ok "$sites is /etc/caddy/sites inside $caddy"
+  if [[ -w $sites ]] && : >"$marker" && docker exec "$caddy" test -e "$inside/.setup-check"; then
+    ok "$sites is $inside inside $caddy"
   else
-    todo "$sites must be mounted in $caddy as /etc/caddy/sites"
+    todo "$sites must be mounted in $caddy as $inside"
   fi
 fi
 

@@ -30,3 +30,25 @@ migrations must stay compatible with the release before them.
 
 The first release has nothing to return to. It needs a front-end image that
 answers 200 on `/` before any tariff data is published.
+
+## Loading tariff data
+
+The containers are named by compose, so these need no image tags:
+
+```sh
+docker cp tree.json tariff-tariff-django-1:/tmp/tree.json
+docker exec tariff-tariff-django-1 python manage.py import_tariff /tmp/tree.json --edition 2026 --dry-run
+docker exec tariff-tariff-django-1 python manage.py import_tariff /tmp/tree.json --edition 2026
+docker exec tariff-tariff-django-1 python manage.py publish_edition 2026
+```
+
+## Rehearsing a deploy
+
+On a development machine, after committing:
+
+```sh
+./scripts/rehearse-deploy.sh <back_tag> <front_tag>
+```
+
+It runs `deploy.sh` against a stand-in Caddy, with a fake `curl`, so the real
+HTTP check is only exercised on the server.
