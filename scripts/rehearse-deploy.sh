@@ -48,6 +48,8 @@ trap cleanup EXIT
 fail() {
   echo "FAIL: $*" >&2
   tail -n 30 "$work/last.log" >&2 || true
+  docker logs --tail 30 tariff-tariff-django-1 >&2 || true
+  docker exec tariff-tariff-postgres-1 psql -U tariff -d tariff -tAc "select count(*) from tariff_node" >&2 || true
   exit 1
 }
 
@@ -133,7 +135,9 @@ docker exec tariff-tariff-django-1 python manage.py import_tariff /tmp/tree.json
 docker exec tariff-tariff-django-1 python manage.py publish_edition 2026
 page / 200 "Sentetik"
 page /bolum/1 200 "Sentetik"
-compose up --detach --wait --force-recreate tariff-postgres >/dev/null 2>&1
+# The data must survive new containers. Django is recreated too: it would
+# otherwise answer its next request with the connection to the old postgres.
+compose up --detach --wait --force-recreate tariff-postgres tariff-django >/dev/null 2>&1
 page /bolum/1 200 "Sentetik"
 
 expect 0 "deploy: done" "$deploy" "$back" "$front" "$infra"
