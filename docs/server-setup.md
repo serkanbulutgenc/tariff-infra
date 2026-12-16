@@ -1,0 +1,54 @@
+# Server setup
+
+Done once, by the repo owner, before the first deploy.
+
+## Checklist
+
+1. Clone the public repo into a fixed directory as the deploy user:
+   `git clone https://github.com/serkanbulutgenc/tariff-infra.git`
+2. Run `./scripts/server-setup.sh` and work through every "TO DO" until it says
+   `Ready.` It creates `~/tariff/server.env`; see `env/server.env.example`.
+3. Keep a copy of `~/tariff/server.env` off the server.
+4. Add the DNS A record and confirm that ports 80 and 443 are open to it.
+5. Create the deploy SSH key. Put the public key in `authorized_keys` as the
+   script shows, and the private key and the server's host key in GitHub Actions
+   secrets.
+6. Set up the external uptime monitor, the backup ping service and Sentry.
+
+## Deploying by hand
+
+```sh
+./scripts/deploy.sh <back_tag> <front_tag> <infra_sha>   # full commit SHAs
+```
+
+The script checks out `infra_sha`, which must be on `main`. It dumps the
+database before pending migrations, replaces the containers, installs the Caddy
+site block and waits for `https://<first host>/api/health/` and `/` to answer
+200. If they do not within 120 seconds it returns to the last release that did,
+listed in `~/tariff/releases.log`. The database is not rolled back, so
+migrations must stay compatible with the release before them.
+
+The first release has nothing to return to. It needs a front-end image that
+answers 200 on `/` before any tariff data is published.
+
+## Loading tariff data
+
+The containers are named by compose, so these need no image tags:
+
+```sh
+docker cp tree.json tariff-tariff-django-1:/tmp/tree.json
+docker exec tariff-tariff-django-1 python manage.py import_tariff /tmp/tree.json --edition 2026 --dry-run
+docker exec tariff-tariff-django-1 python manage.py import_tariff /tmp/tree.json --edition 2026
+docker exec tariff-tariff-django-1 python manage.py publish_edition 2026
+```
+
+## Rehearsing a deploy
+
+On a development machine, after committing:
+
+```sh
+./scripts/rehearse-deploy.sh <back_tag> <front_tag>
+```
+
+It runs `deploy.sh` against a stand-in Caddy, with a fake `curl`, so the real
+HTTP check is only exercised on the server.
