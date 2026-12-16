@@ -8,6 +8,8 @@ const pages = [
 	["GTİP", "/tarife/010129100000"],
 	// The widest rates table: it has the EMY column.
 	["GTİP with EMY", "/tarife/090210000000"],
+	["calculation", "/tarife/090210000000?cif=1000"],
+	["calculator error", "/tarife/010121000000?cif=0"],
 	["about", "/hakkinda"],
 	["search results", "/ara?q=bo%C5%9F+fas%C4%B1l"],
 	["no results", "/ara?q=zzzz"],
