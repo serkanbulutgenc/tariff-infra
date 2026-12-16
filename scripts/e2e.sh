@@ -26,6 +26,8 @@ trap cleanup EXIT
 if ! "${compose[@]}" exec -T django python manage.py shell -c \
   'import sys; from apps.tariff.models import Edition; sys.exit(not Edition.objects.filter(year=2026, published_at__isnull=False).exists())'; then
   "${compose[@]}" exec -T django python manage.py import_tariff /data/tree.json --edition 2026
+  # groups.csv is read from the same directory.
+  "${compose[@]}" exec -T django python manage.py import_rates /data/rates.csv --edition 2026
   "${compose[@]}" exec -T django python manage.py publish_edition 2026
 fi
 

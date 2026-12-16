@@ -57,7 +57,9 @@ git clone --quiet "$src" "$work/origin"
 git -C "$work/origin" checkout --quiet -B main "$(git -C "$src" rev-parse HEAD)"
 git clone --quiet --branch main "$work/origin" "$work/server"
 infra=$(git -C "$work/server" rev-parse HEAD)
-git -C "$src/../tariff-back" show "$back:tests/fixtures/synthetic/tree.json" >"$work/tree.json"
+for file in tree.json rates.csv groups.csv; do
+  git -C "$src/../tariff-back" show "$back:tests/fixtures/synthetic/$file" >"$work/$file"
+done
 
 printf '{\n\tlocal_certs\n}\nimport sites/*.caddy\n' >"$work/caddy/Caddyfile"
 printf '%s\n' \
@@ -130,8 +132,11 @@ page /admin 301 ""
 page / 200 "henüz yayınlanmadı"
 
 # Loading data, as documented in docs/server-setup.md.
-docker cp "$work/tree.json" tariff-tariff-django-1:/tmp/tree.json
+for file in tree.json rates.csv groups.csv; do
+  docker cp "$work/$file" "tariff-tariff-django-1:/tmp/$file"
+done
 docker exec tariff-tariff-django-1 python manage.py import_tariff /tmp/tree.json --edition 2026
+docker exec tariff-tariff-django-1 python manage.py import_rates /tmp/rates.csv --edition 2026
 docker exec tariff-tariff-django-1 python manage.py publish_edition 2026
 page / 200 "Sentetik"
 page /bolum/1 200 "Sentetik"
