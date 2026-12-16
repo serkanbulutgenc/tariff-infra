@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose -f compose.local.yml config --quiet
+      - run: shellcheck scripts/*.sh
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # The synthetic data must come from the same commit as the image.
+      - name: Read the back-end image's commit
+        id: back
+        run: |
+          image=ghcr.io/serkanbulutgenc/tariff-back:main
+          docker pull --quiet "$image"
+          sha=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "BACK_IMAGE=ghcr.io/serkanbulutgenc/tariff-back:$sha" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          repository: serkanbulutgenc/tariff-back
+          ref: ${{ steps.back.outputs.sha }}
+          path: tariff-back
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: e2e/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm --dir e2e install --frozen-lockfile
+      - run: pnpm --dir e2e exec playwright install --with-deps chromium
+      - run: TARIFF_BACK_DIR="$PWD/tariff-back" ./scripts/e2e.sh
