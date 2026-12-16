@@ -20,6 +20,18 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker compose -f compose.local.yml config --quiet
       - run: shellcheck scripts/*.sh
+      # The dummy values stand in for the server's secrets.
+      - run: docker compose -f compose.production.yml --env-file env/server.env.example config --quiet
+        env:
+          DJANGO_SECRET_KEY: ci
+          POSTGRES_PASSWORD: ci
+          BACK_TAG: ci
+          FRONT_TAG: ci
+      - name: Validate the Caddy site block
+        run: |
+          scripts/render-caddy.sh tariff.sbulutgenc.site,gtip.info > "$RUNNER_TEMP/Caddyfile"
+          docker run --rm -v "$RUNNER_TEMP/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   e2e:
     runs-on: ubuntu-latest
