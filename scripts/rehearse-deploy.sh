@@ -138,9 +138,12 @@ for file in tree.json rates.csv groups.csv; do
 done
 docker exec tariff-tariff-django-1 python manage.py import_tariff /tmp/tree.json --edition 2026
 docker exec tariff-tariff-django-1 python manage.py import_rates /tmp/rates.csv --edition 2026
+# Publishing builds the search index; deploy.sh does not wait for Elasticsearch.
+compose up --detach --wait tariff-elasticsearch >/dev/null 2>&1
 docker exec tariff-tariff-django-1 python manage.py publish_edition 2026
 page / 200 "Sentetik"
 page /bolum/1 200 "Sentetik"
+page "/ara?q=cay" 200 "Kahve, çay"
 # The data must survive new containers. Django is recreated too: it would
 # otherwise answer its next request with the connection to the old postgres.
 compose up --detach --wait --force-recreate tariff-postgres tariff-django >/dev/null 2>&1

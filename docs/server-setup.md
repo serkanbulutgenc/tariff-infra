@@ -57,6 +57,12 @@ docker exec tariff-tariff-django-1 python manage.py publish_edition 2026
 checks the codes against the imported tree. Publishing is refused until the
 edition has both; importing the tree again removes the rates.
 
+`publish_edition` also builds the search index, and is cancelled if it cannot:
+`tariff-tariff-elasticsearch-1` must be healthy (`docker ps`). Elasticsearch is
+not backed up. To rebuild a lost index, or to give one to an edition published
+before search existed, run `publish_edition` for the current year again. Going
+back to an earlier year is the same command with that year.
+
 ## Rehearsing a deploy
 
 On a development machine, after committing:

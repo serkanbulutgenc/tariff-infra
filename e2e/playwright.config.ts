@@ -9,5 +9,18 @@ export default defineConfig({
 		baseURL: process.env.BASE_URL ?? "http://localhost:8080",
 		trace: "retain-on-failure",
 	},
-	projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+	projects: [
+		{
+			name: "chromium",
+			testIgnore: "outage.spec.ts",
+			use: { ...devices["Desktop Chrome"] },
+		},
+		// Takes search down, so nothing else may run beside it.
+		{
+			name: "outage",
+			testMatch: "outage.spec.ts",
+			dependencies: ["chromium"],
+			use: { ...devices["Desktop Chrome"] },
+		},
+	],
 });

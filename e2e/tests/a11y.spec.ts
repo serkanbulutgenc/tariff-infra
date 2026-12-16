@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-// The search page has its own check, with the search ticket's tests.
 const pages = [
 	["home", "/"],
 	["section", "/bolum/1"],
@@ -10,6 +9,11 @@ const pages = [
 	// The widest rates table: it has the EMY column.
 	["GTİP with EMY", "/tarife/090210000000"],
 	["about", "/hakkinda"],
+	["search results", "/ara?q=bo%C5%9F+fas%C4%B1l"],
+	["no results", "/ara?q=zzzz"],
+	["empty search", "/ara"],
+	// Its search box is a second one beside the header's.
+	["not found", "/tarife/999999"],
 ] as const;
 
 const viewports = {

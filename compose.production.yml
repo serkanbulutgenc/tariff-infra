@@ -31,6 +31,12 @@ services:
       ES_JAVA_OPTS: -Xms512m -Xmx512m
     volumes:
       - elasticsearch-data:/usr/share/elasticsearch/data
+    # Publishing builds the search index, so wait for this before publishing.
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fs "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"']
+      interval: 10s
+      timeout: 10s
+      retries: 30
 
   # A one-off, run before the containers are replaced.
   migrate:
