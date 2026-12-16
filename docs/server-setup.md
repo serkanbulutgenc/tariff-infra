@@ -15,6 +15,13 @@ Done once, by the repo owner, before the first deploy.
    secrets.
 6. Set up the external uptime monitor, the backup ping service and Sentry.
 
+## Host names
+
+`SITE_HOSTS` in `~/tariff/server.env` lists the public host names. Caddy serves
+all of them. The first is the canonical one: the health check asks for it, and
+canonical links, `sitemap.xml` and `robots.txt` point to it whichever name a
+visitor used. After changing it, deploy again.
+
 ## Deploying by hand
 
 ```sh

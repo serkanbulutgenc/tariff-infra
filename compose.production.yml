@@ -85,6 +85,8 @@ services:
     restart: unless-stopped
     environment:
       API_INTERNAL_URL: http://tariff-django:5000
+      # Canonical, sitemap and robots.txt URLs use the first name.
+      SITE_HOSTS: ${SITE_HOSTS:?}
     networks:
       default:
       caddy-net:
