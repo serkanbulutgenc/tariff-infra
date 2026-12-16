@@ -19,3 +19,7 @@ docker build -f compose/production/django/Dockerfile -t tariff-back:dev ../tarif
 docker build -t tariff-front:dev ../tariff-front
 BACK_IMAGE=tariff-back:dev FRONT_IMAGE=tariff-front:dev ./scripts/e2e.sh
 ```
+
+## Production
+
+See [docs/server-setup.md](docs/server-setup.md) for server preparation and deploys.
