@@ -130,6 +130,7 @@ expect 0 "deploy: done" env SSH_ORIGINAL_COMMAND="$back $front $infra" "$deploy"
 page /api/health/ 200 ok
 page /admin 301 ""
 page / 200 "henüz yayınlanmadı"
+page /robots.txt 200 "Sitemap: https://tariff.test/sitemap.xml"
 
 # Loading data, as documented in docs/server-setup.md.
 for file in tree.json rates.csv groups.csv; do

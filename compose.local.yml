@@ -34,7 +34,8 @@ services:
       DJANGO_SECRET_KEY: local-only-not-a-secret
       DJANGO_ADMIN_URL: admin/
       # "django" is the front end's internal calls, "localhost" the health check.
-      DJANGO_ALLOWED_HOSTS: localhost,django
+      # 127.0.0.1 stands for a second public name, which the tests use.
+      DJANGO_ALLOWED_HOSTS: localhost,django,127.0.0.1
       # The local proxy serves plain HTTP. Set True to check that /api/ is exempt.
       DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-False}
       POSTGRES_HOST: postgres
@@ -75,6 +76,9 @@ services:
     image: ${FRONT_IMAGE:-ghcr.io/serkanbulutgenc/tariff-front:main}
     environment:
       API_INTERNAL_URL: http://django:5000
+      # The public origin in canonical and sitemap URLs. Production lists bare
+      # host names, served over HTTPS; this one needs its scheme and port.
+      SITE_HOSTS: http://localhost:${PROXY_PORT:-8080}
     healthcheck:
       # Any answer counts (this path is a 404): pages fail until data is
       # published, and the import waits for this check.

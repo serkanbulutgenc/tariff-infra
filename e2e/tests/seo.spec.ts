@@ -55,6 +55,42 @@ test("the head follows client-side navigation", async ({ page, baseURL }) => {
 	);
 });
 
+test("URLs name the configured host, whichever one was asked for", async ({
+	request,
+	baseURL,
+}) => {
+	// The same proxy under another name, as with a second host in production.
+	const other = baseURL?.replace("localhost", "127.0.0.1");
+	expect(other).not.toBe(baseURL);
+	const text = async (path: string) =>
+		(await request.get(`${other}${path}`)).text();
+
+	expect(await text(`/tarife/${gtip}`)).toContain(
+		`<link rel="canonical" href="${baseURL}/tarife/${gtip}"/>`,
+	);
+	expect(await text("/robots.txt")).toContain(
+		`Sitemap: ${baseURL}/sitemap.xml`,
+	);
+	expect(await text("/sitemap.xml")).toContain(
+		`<loc>${baseURL}/sitemaps/nodes-1.xml</loc>`,
+	);
+	expect(await text("/sitemaps/nodes-1.xml")).toContain(
+		`<loc>${baseURL}/tarife/${gtip}</loc>`,
+	);
+});
+
+test("the canonical host is also known in the browser", async ({
+	page,
+	baseURL,
+}) => {
+	const other = baseURL?.replace("localhost", "127.0.0.1");
+	// A 404 page carries no origin, so the next page has to ask the server.
+	await page.goto(`${other}/tarife/999999`, { waitUntil: "networkidle" });
+	await page.getByRole("link", { name: "Ana sayfaya dön" }).click();
+
+	await expect(canonical(page)).toHaveAttribute("href", `${baseURL}/`);
+});
+
 test("a calculator variant is not indexed", async ({ page, baseURL }) => {
 	await page.goto(`/tarife/${gtip}?grup=DU&cif=1000&kdv=20&igv=0`);
 
