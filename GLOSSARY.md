@@ -101,3 +101,15 @@ _Avoid_: Kullanıcı, user
 **Oturum**:
 Bir Üye'nin tek bir cihazdaki giriş durumu. Üye aynı anda birden çok cihazda Oturum açabilir.
 _Avoid_: Session, giriş
+
+**Favori**:
+Bir Üye'nin yıldızladığı tek bir Kodlu Düğüm. Üye'nin Favorileri düz bir kümedir: klasör yoktur, aynı Kod bir kez yer alır. Cetvel Sürümü'ne değil Kod'a bağlıdır; yeni yıl yayınlanınca aynı Kod Geçerli Sürüm'de gösterilir.
+_Avoid_: Yer imi, bookmark
+
+**Liste**:
+Bir Üye'nin adlandırdığı ve elle sıraladığı Kodlu Düğüm topluluğu; her kaleme kısa bir not eklenebilir. Aynı Kod birden çok Listede bulunabilir. Favori bir Liste değildir.
+_Avoid_: Koleksiyon, klasör
+
+**Son Ziyaret**:
+Bir Kodlu Düğüm sayfasının yakın zamanda açıldığının kaydı; en yeniden eskiye sıralanır ve aynı Kod yeniden açılınca başa taşınır. Ziyaretçide yalnızca o tarayıcıda, Üye'de Hesap'a bağlı tutulur. Cetvel Sürümü'ne değil Kod'a bağlıdır.
+_Avoid_: Geçmiş, history
