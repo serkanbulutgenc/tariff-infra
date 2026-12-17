@@ -52,6 +52,8 @@ dump_database() {
     pg_dump --username tariff --format custom tariff >"$file.part" || return 1
   [[ -s $file.part ]] || return 1
   mv "$file.part" "$file"
+  # Retention lives in backup.sh; a failed prune must not stop the deploy.
+  "$repo/scripts/backup.sh" prune || log "could not prune old dumps"
 }
 
 # Everything that leaves the running application containers alone.
