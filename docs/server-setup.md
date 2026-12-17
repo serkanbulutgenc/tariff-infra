@@ -110,6 +110,12 @@ Container logs are rotated by Docker: 5 files of 10 MB per service.
 
 ## Loading tariff data
 
+`scripts/golive-setup.sh` walks through all of this from your laptop, for the
+first go-live and for each yearly import: upload, dry runs, imports, a restore
+rehearsal with the new data, publish, a hand check of the live site, and keeping
+the files off the server. Run it with the three corrected files at hand. The
+commands below are what it runs.
+
 The containers are named by compose, so these need no image tags:
 
 ```sh
