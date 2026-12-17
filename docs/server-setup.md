@@ -79,8 +79,9 @@ alert when the ping is late:
 15 2 * * * /home/<user>/tariff-infra/scripts/backup.sh >>/home/<user>/tariff/backup.log 2>&1
 ```
 
-Set `BACKUP_PING_URL` and `SENTRY_DSN` in `~/tariff/server.env` when those
-services exist (`SENTRY_DSN` takes effect on the next deploy). Copy a dump
+Set `BACKUP_PING_URL`, `SENTRY_DSN_BACK` and `SENTRY_DSN_FRONT` in
+`~/tariff/server.env` when those services exist (the DSNs take effect on the
+next deploy). Copy a dump
 off the server now and then: the data disk is the same machine.
 
 ### Restoring

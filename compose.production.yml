@@ -67,7 +67,7 @@ services:
       # There is no Redis. The default, "redis", could be another project's.
       REDIS_URL: redis://127.0.0.1:6379/0
       # Blank turns Sentry off.
-      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_DSN: ${SENTRY_DSN_BACK:-}
     command: python manage.py migrate --noinput
     depends_on:
       tariff-postgres:
@@ -106,7 +106,7 @@ services:
     environment:
       API_INTERNAL_URL: http://tariff-django:5000
       # Blank turns Sentry off.
-      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_DSN: ${SENTRY_DSN_FRONT:-}
       # Canonical, sitemap and robots.txt URLs use the first name.
       SITE_HOSTS: ${SITE_HOSTS:?}
     networks:
