@@ -1,0 +1,159 @@
+name: Deploy
+
+# One deploy at a time, to the server's production site. What is live is the
+# newest successful "production" Deployment of this repository; see
+# scripts/deploy-state.sh.
+on:
+  # tariff-back and tariff-front, after publishing an image.
+  repository_dispatch:
+    types: [deploy]
+  # A change to this repository: deploy again with the tags that are live.
+  push:
+    branches: [main]
+  # By hand, e.g. old tags. A blank field keeps what is live.
+  workflow_dispatch:
+    inputs:
+      back_sha:
+        description: tariff-back commit (its image tag)
+        required: false
+        default: ''
+      front_sha:
+        description: tariff-front commit (its image tag)
+        required: false
+        default: ''
+      infra_sha:
+        description: "tariff-infra commit on main (default: main's head)"
+        required: false
+        default: ''
+
+permissions:
+  contents: write # repository_dispatch to this repository, for missed images
+  deployments: write
+  actions: read
+
+# Runs wait for each other. The state is resolved inside a run, so a run that
+# starts later sees what the earlier one deployed.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  SITE_HOST: tariff.sbulutgenc.site
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      back: ${{ steps.plan.outputs.back }}
+      front: ${{ steps.plan.outputs.front }}
+      infra: ${{ steps.plan.outputs.infra }}
+      source: ${{ steps.plan.outputs.source }}
+      skip: ${{ steps.plan.outputs.skip }}
+      previous_back: ${{ steps.plan.outputs.previous_back }}
+      previous_front: ${{ steps.plan.outputs.previous_front }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        run: scripts/deploy-state.sh plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          APP: ${{ github.event.client_payload.app }}
+          IN_BACK: ${{ inputs.back_sha }}
+          IN_FRONT: ${{ inputs.front_sha }}
+          IN_INFRA: ${{ inputs.infra_sha }}
+          INFRA_SHA: ${{ github.sha }}
+
+  # Nothing goes to the server unless the exact pair passes here. No retries.
+  gate:
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BACK: ${{ needs.plan.outputs.back }}
+      FRONT: ${{ needs.plan.outputs.front }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.infra }}
+      # The synthetic data must come from the same commit as the image.
+      - uses: actions/checkout@v7
+        with:
+          repository: serkanbulutgenc/tariff-back
+          ref: ${{ needs.plan.outputs.back }}
+          path: tariff-back
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: e2e/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm --dir e2e install --frozen-lockfile
+      - run: pnpm --dir e2e exec playwright install --with-deps chromium
+      - run: TARIFF_BACK_DIR="$PWD/tariff-back" ./scripts/e2e.sh
+        env:
+          BACK_IMAGE: ghcr.io/serkanbulutgenc/tariff-back:${{ env.BACK }}
+          FRONT_IMAGE: ghcr.io/serkanbulutgenc/tariff-front:${{ env.FRONT }}
+
+  deploy:
+    needs: [plan, gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BACK: ${{ needs.plan.outputs.back }}
+      FRONT: ${{ needs.plan.outputs.front }}
+      INFRA: ${{ needs.plan.outputs.infra }}
+      SOURCE: ${{ needs.plan.outputs.source }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Send the deploy to the server
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_TARGET: ${{ secrets.DEPLOY_SSH_TARGET }}
+          DEPLOY_SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
+        run: |
+          install -d -m 700 ~/.ssh
+          # A key file must end in a newline, which a stored secret may have lost.
+          printf '%s\n' "$DEPLOY_SSH_KEY" >~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" >~/.ssh/deploy_known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/deploy_known_hosts
+          # The server's forced command takes the three commits as its arguments.
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_SSH_PORT" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$HOME/.ssh/deploy_known_hosts" -o ServerAliveInterval=30 \
+            "$DEPLOY_SSH_TARGET" "$BACK $FRONT $INFRA"
+      - name: Record it
+        run: scripts/deploy-state.sh record
+      - name: The live site answers
+        run: |
+          for path in /api/health/ /; do
+            for _ in 1 2 3 4 5 6; do
+              code=$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' "https://$SITE_HOST$path") || code=000
+              [[ $code == 200 ]] && break
+              sleep 10
+            done
+            echo "GET $path -> $code"
+            [[ $code == 200 ]] || exit 1
+          done
+      - name: Summary
+        env:
+          PREVIOUS_BACK: ${{ needs.plan.outputs.previous_back }}
+          PREVIOUS_FRONT: ${{ needs.plan.outputs.previous_front }}
+        run: |
+          change() { if [[ $1 == "$2" ]]; then echo "${2:0:7} (unchanged)"; else echo "${1:0:7} → **${2:0:7}**"; fi; }
+          {
+            echo "### Deployed to https://$SITE_HOST"
+            echo "- tariff-back: $(change "$PREVIOUS_BACK" "$BACK")"
+            echo "- tariff-front: $(change "$PREVIOUS_FRONT" "$FRONT")"
+            echo "- tariff-infra: ${INFRA:0:7}"
+            echo "- chosen by: $SOURCE"
+          } >>"$GITHUB_STEP_SUMMARY"
+      # A deploy that was not a choice of versions picks up an app whose newer
+      # image was passed over while another run was going.
+      - name: Ask for images that were missed
+        if: env.SOURCE == 'auto'
+        run: scripts/deploy-state.sh followup
