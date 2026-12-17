@@ -4,8 +4,16 @@
 # projects: a plain "django" or "postgres" could resolve to someone else's.
 name: tariff
 
+# Container logs rotate: 5 files of 10 MB per service.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
 services:
   tariff-postgres:
+    logging: *logging
     image: postgres:18
     restart: unless-stopped
     environment:
@@ -21,6 +29,7 @@ services:
       retries: 30
 
   tariff-elasticsearch:
+    logging: *logging
     image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
     restart: unless-stopped
     mem_limit: 1g
@@ -40,6 +49,7 @@ services:
 
   # A one-off, run before the containers are replaced.
   migrate:
+    logging: *logging
     profiles: [tools]
     image: &back-image ghcr.io/serkanbulutgenc/tariff-back:${BACK_TAG:?}
     environment: &back-environment
@@ -56,12 +66,15 @@ services:
       ELASTICSEARCH_URL: http://tariff-elasticsearch:9200
       # There is no Redis. The default, "redis", could be another project's.
       REDIS_URL: redis://127.0.0.1:6379/0
+      # Blank turns Sentry off.
+      SENTRY_DSN: ${SENTRY_DSN:-}
     command: python manage.py migrate --noinput
     depends_on:
       tariff-postgres:
         condition: service_healthy
 
   tariff-django:
+    logging: *logging
     image: *back-image
     restart: unless-stopped
     environment: *back-environment
@@ -87,10 +100,13 @@ services:
       retries: 24
 
   tariff-front:
+    logging: *logging
     image: ghcr.io/serkanbulutgenc/tariff-front:${FRONT_TAG:?}
     restart: unless-stopped
     environment:
       API_INTERNAL_URL: http://tariff-django:5000
+      # Blank turns Sentry off.
+      SENTRY_DSN: ${SENTRY_DSN:-}
       # Canonical, sitemap and robots.txt URLs use the first name.
       SITE_HOSTS: ${SITE_HOSTS:?}
     networks:
