@@ -62,6 +62,51 @@ migrations must stay compatible with the release before them.
 The first release has nothing to return to. It needs a front-end image that
 answers 200 on `/` before any tariff data is published.
 
+## Backups
+
+`scripts/backup.sh` dumps the database (`pg_dump --format custom`) to
+`BACKUP_DIR` on the data disk as `nightly-<UTC time>.dump`, keeps the newest 14,
+and then pings `BACKUP_PING_URL` if it is set, only after a successful dump.
+`deploy.sh` writes `pre-migration-<UTC time>.dump` there before pending
+migrations and keeps the newest 5 (the same script prunes both). Elasticsearch
+is not backed up.
+
+Crontab of the deploy user (`crontab -e`); the full path avoids a surprise
+working directory, and cron's silence is the alarm, so the ping service should
+alert when the ping is late:
+
+```cron
+15 2 * * * /home/<user>/tariff-infra/scripts/backup.sh >>/home/<user>/tariff/backup.log 2>&1
+```
+
+Set `BACKUP_PING_URL` and `SENTRY_DSN` in `~/tariff/server.env` when those
+services exist (`SENTRY_DSN` takes effect on the next deploy). Copy a dump
+off the server now and then: the data disk is the same machine.
+
+### Restoring
+
+`scripts/restore.sh` loads a dump into a disposable database, `tariff_restore`,
+by default. Rehearse it this way, and check the data, before you need it:
+
+```sh
+./scripts/restore.sh /path/to/nightly-20260101T021500Z.dump
+docker exec tariff-tariff-postgres-1 psql -U tariff -d tariff_restore -c 'select count(*) from tariff_node'
+docker exec tariff-tariff-postgres-1 psql -U tariff -d postgres -c 'drop database tariff_restore'
+```
+
+To replace the live database, which stops `tariff-django` and `tariff-front`
+and leaves them stopped:
+
+```sh
+./scripts/restore.sh --replace-live /path/to/dump
+```
+
+Check the data, then deploy again (Actions → Deploy → Run workflow) to start
+the containers. A dump older than the current migrations may need the release
+that made it: redeploy those commits first.
+
+Container logs are rotated by Docker: 5 files of 10 MB per service.
+
 ## Loading tariff data
 
 The containers are named by compose, so these need no image tags:
