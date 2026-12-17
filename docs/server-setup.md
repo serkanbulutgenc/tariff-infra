@@ -22,7 +22,31 @@ all of them. The first is the canonical one: the health check asks for it, and
 canonical links, `sitemap.xml` and `robots.txt` point to it whichever name a
 visitor used. After changing it, deploy again.
 
-## Deploying by hand
+## Deploying
+
+Deploys are made by `.github/workflows/deploy.yml`, one at a time:
+
+- `tariff-back` and `tariff-front` ask for one after publishing an image. The
+  other app stays at the commit that is live.
+- A push to `main` here deploys again with the commits that are live.
+- Actions → Deploy → Run workflow deploys given commits; a blank field keeps
+  the one that is live. Use it to go back to old commits.
+
+Every run first starts the whole stack from the exact images and tests it end to
+end; only if that passes does the workflow connect to the server. What is live
+is the newest successful `production` Deployment on GitHub, written after
+`deploy.sh` succeeds. If two images are published at about the same time, a run
+can be replaced by the next one; the run that follows asks again for the app
+that was passed over, unless a manual deploy chose an older commit after that
+image was published.
+
+The secrets are `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_TARGET` and
+`DEPLOY_SSH_PORT` here, and `TARIFF_INFRA_DISPATCH_TOKEN` in the app repos.
+
+## Deploying by hand on the server
+
+Only for an emergency: GitHub is not told, so the next automatic deploy starts
+from what GitHub recorded.
 
 ```sh
 ./scripts/deploy.sh <back_tag> <front_tag> <infra_sha>   # full commit SHAs
