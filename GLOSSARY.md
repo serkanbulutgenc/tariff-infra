@@ -83,3 +83,21 @@ _Avoid_: Stamp tax
 **Menşe Grubu**:
 Aynı gümrük vergisi oranının uygulandığı ülkeler kümesi (örn. "Diğer Ülkeler", "AB/BK"). Her Cetvel Sürümü kendi kapalı Menşe Grubu sözlüğünü taşır; "Diğer Ülkeler" her zaman vardır ve genel orandır.
 _Avoid_: Ülke grubu, menşe ülkesi, sütun
+
+### Üyelik
+
+**Ziyaretçi**:
+Siteyi kullanan, o an giriş yapmamış kişi. Tarife verisinin tamamını hesapsız okuyabilir.
+_Avoid_: Anonim kullanıcı, misafir
+
+**Hesap**:
+Bir kişinin e-posta ve parolayla yaptığı kayıt. Kişisel özellikleri (Favoriler, Listeler, Son Ziyaretler) açar; tarife verisine erişimi değiştirmez.
+_Avoid_: Profil, kullanıcı kaydı
+
+**Üye**:
+Hesabı olan kişi.
+_Avoid_: Kullanıcı, user
+
+**Oturum**:
+Bir Üye'nin tek bir cihazdaki giriş durumu. Üye aynı anda birden çok cihazda Oturum açabilir.
+_Avoid_: Session, giriş
