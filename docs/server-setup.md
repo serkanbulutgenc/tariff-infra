@@ -66,7 +66,8 @@ answers 200 on `/` before any tariff data is published.
 
 `scripts/backup.sh` dumps the database (`pg_dump --format custom`) to
 `BACKUP_DIR` on the data disk as `nightly-<UTC time>.dump`, keeps the newest 14,
-and then pings `BACKUP_PING_URL` if it is set, only after a successful dump.
+copies it off the server if that is set up (below), and then pings
+`BACKUP_PING_URL` if it is set, only after everything before succeeded.
 `deploy.sh` writes `pre-migration-<UTC time>.dump` there before pending
 migrations and keeps the newest 5 (the same script prunes both). Elasticsearch
 is not backed up.
@@ -81,8 +82,56 @@ alert when the ping is late:
 
 Set `BACKUP_PING_URL`, `SENTRY_DSN_BACK` and `SENTRY_DSN_FRONT` in
 `~/tariff/server.env` when those services exist (the DSNs take effect on the
-next deploy). Copy a dump
-off the server now and then: the data disk is the same machine.
+next deploy).
+
+### Off-site copy (Google Drive)
+
+The data disk is the same machine, so each nightly dump is also encrypted with
+[`age`](https://age-encryption.org) and uploaded with
+[`rclone`](https://rclone.org) to a Google Drive account made only for backups.
+Set it up once, from your laptop, after `backup.sh` with this feature is
+deployed:
+
+```sh
+./scripts/drive-backup-setup.sh
+```
+
+It covers the Google account (with 2-step verification), our own OAuth client
+(`drive.file` scope, consent screen **In production**: in Testing the token dies
+after 7 days), the key pair, `~/.config/rclone/rclone.conf` on the server (mode
+600), the two settings `BACKUP_AGE_RECIPIENT` and `BACKUP_RCLONE_REMOTE`, and a
+first restore rehearsal.
+
+- The server has only the public key. The private key is in the password manager
+  and in one offline copy, never on the server. Without it the copies are
+  useless.
+- Only nightly dumps are uploaded; pre-migration dumps stay on the server.
+- The newest 30 copies are kept; older ones are deleted for good, not moved to
+  Drive's trash. So a deleted account is gone from the Drive copies within about
+  30 days; the dumps on the server follow their own retention, above.
+- If the upload or removing old copies fails, there is no ping, so the ping
+  service raises the alarm. The local dump is kept either way. A missed upload is
+  not retried: the next night uploads its own dump.
+- Accepted risk: someone who takes over the server can delete the Drive copies.
+
+### Restoring from Drive
+
+Rehearse this before going live, then every three months. It needs nothing from
+the old server.
+
+1. Sign in to the backup account at <https://drive.google.com> and download the
+   newest `nightly-<UTC time>.dump.age` from the `tariff-backups` folder.
+2. On your laptop, put the private key from the password manager in a file only
+   you can read, decrypt, and delete the key file:
+
+   ```sh
+   (umask 077 && cat >key.txt)   # paste the AGE-SECRET-KEY-1... line, then Ctrl-D
+   (umask 077 && age --decrypt --identity key.txt --output restore.dump nightly-<UTC time>.dump.age)
+   ```
+
+3. Copy `restore.dump` to the server and load it with `restore.sh`, as below (into
+   the disposable database unless you are replacing lost data).
+4. Delete `key.txt`, and `restore.dump` on both machines.
 
 ### Restoring
 

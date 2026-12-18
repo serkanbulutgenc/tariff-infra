@@ -23,3 +23,6 @@ BACK_IMAGE=tariff-back:dev FRONT_IMAGE=tariff-front:dev ./scripts/e2e.sh
 ## Production
 
 See [docs/server-setup.md](docs/server-setup.md) for server preparation and deploys.
+
+Set up the encrypted off-site backup to Google Drive from your laptop with
+`./scripts/drive-backup-setup.sh`.
