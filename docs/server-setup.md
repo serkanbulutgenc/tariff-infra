@@ -15,6 +15,22 @@ Done once, by the repo owner, before the first deploy.
    secrets.
 6. Set up the external uptime monitor, the backup ping service and Sentry.
 
+## Uptime monitor
+
+Two monitors in the outside service (UptimeRobot), both type HTTP(s), interval
+5 minutes, alerting your e-mail. `scripts/monitoring-setup.sh` walks through it;
+a monitor made before the second one existed has to be added by hand.
+
+| URL | Alarm means |
+| --- | --- |
+| `https://<first host>/api/health/` | the site is down: Django or the database does not answer |
+| `https://<first host>/api/health/redis/` | Redis is unreachable or refuses writes: reading still works, but signing in and up do not (429) |
+
+Both answer 200 when well and 503 when not. Nothing else may ask for the Redis
+address: a container health check or a deploy that did would treat a Redis
+outage as a site outage. Add that monitor once the release that has the address
+is live; before that it answers 404.
+
 ## Host names
 
 `SITE_HOSTS` in `~/tariff/server.env` lists the public host names. Caddy serves
