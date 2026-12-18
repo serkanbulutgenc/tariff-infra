@@ -125,6 +125,7 @@ test("pages run no script but their own", async ({ page }) => {
 		"/ara?q=at",
 		"/hakkinda",
 		"/kayit",
+		"/gizlilik",
 		"/tarife/999999",
 	]) {
 		const response = await page.goto(path, { waitUntil: "networkidle" });

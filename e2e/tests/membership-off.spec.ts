@@ -89,10 +89,10 @@ test("with membership off the site shows no way in", async ({ page }) => {
 	await page.goto("/", { waitUntil: "networkidle" });
 
 	await expect(page.getByRole("navigation", { name: "Hesap" })).toHaveCount(0);
-	for (const name of ["Giriş yap", "Kayıt ol"]) {
+	for (const name of ["Giriş yap", "Kayıt ol", "Aydınlatma Metni"]) {
 		await expect(page.getByRole("link", { name })).toHaveCount(0);
 	}
-	for (const path of ["/giris", "/kayit"]) {
+	for (const path of ["/giris", "/kayit", "/gizlilik"]) {
 		const response = await page.goto(path);
 		expect(response?.status(), path).toBe(404);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
