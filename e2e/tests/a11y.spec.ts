@@ -15,6 +15,7 @@ const pages = [
 	["sign-up", "/kayit"],
 	["password reset", "/parola-sifirla"],
 	["account", "/hesap"],
+	["privacy", "/gizlilik"],
 	["search results", "/ara?q=bo%C5%9F+fas%C4%B1l"],
 	["no results", "/ara?q=zzzz"],
 	["empty search", "/ara"],
