@@ -14,6 +14,7 @@ Done once, by the repo owner, before the first deploy.
    script shows, and the private key and the server's host key in GitHub Actions
    secrets.
 6. Set up the external uptime monitor, the backup ping service and Sentry.
+7. Set up the nightly account clean-up (below).
 
 ## Uptime monitor
 
@@ -183,6 +184,40 @@ the containers. A dump older than the current migrations may need the release
 that made it: redeploy those commits first.
 
 Container logs are rotated by Docker: 5 files of 10 MB per service.
+
+## Account clean-up
+
+`scripts/cleanup-accounts.sh` runs `manage.py clean_up_accounts` in the django
+container once a day:
+
+- an account never verified is deleted once it is older than 7 days;
+- an account not used for 2 years gets a warning e-mail, and is deleted 30 days
+  after that e-mail was sent unless it is logged into in between (using a signed
+  in device counts);
+- staff and superuser accounts are never touched.
+
+While `MEMBERSHIP_ENABLED` is off it deletes and sends nothing, and forgets the
+warnings already sent, so that everyone gets a full 30 days after it is on
+again. The warnings need outgoing e-mail, like sign-up.
+
+Set it up once, after the release with `clean_up_accounts` is deployed:
+
+1. In <https://healthchecks.io>, add a check of its own (not the backup's):
+   period 1 day, grace 1 hour, alerting your e-mail.
+2. Put its ping URL in `~/tariff/server.env` as `ACCOUNT_CLEANUP_PING_URL`.
+3. Add the line to the deploy user's crontab (`crontab -e`), after the backup so
+   that the night's dump still holds what is deleted:
+
+   ```cron
+   45 2 * * * /home/<user>/tariff-infra/scripts/cleanup-accounts.sh >>/home/<user>/tariff/cleanup-accounts.log 2>&1
+   ```
+
+4. Run it once by hand with the same full path, and see the check turn green.
+
+There is no ping if the command fails, which includes a warning that could not be
+sent; the reason is in `cleanup-accounts.log`. An account whose warning was not
+sent is not deleted, and is tried again the next night. An address that the mail
+server always refuses keeps the check red until someone looks at it.
 
 ## Loading tariff data
 

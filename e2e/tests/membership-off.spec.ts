@@ -73,12 +73,21 @@ test("with membership off the API has no way in", async ({ request }) => {
 	for (const path of [
 		"/api/auth/app/v1/config",
 		"/api/auth/app/v1/auth/session",
+		"/api/auth/app/v1/account/email",
 		"/api/v1/me/",
 		"/api/v1/me/favorites/",
 	]) {
 		expect((await request.get(path)).status(), path).toBe(404);
 	}
-	for (const path of ["auth/signup", "auth/login"]) {
+	for (const path of [
+		"auth/signup",
+		"auth/login",
+		"auth/password/request",
+		"auth/password/reset",
+		"auth/reauthenticate",
+		"account/password/change",
+		"account/email",
+	]) {
 		const response = await request.post(`/api/auth/app/v1/${path}`, {
 			data: { email: "uye@example.com", password: "uzun-ve-ozgun-parola" },
 		});
@@ -94,12 +103,19 @@ test("with membership off the site shows no way in", async ({ page }) => {
 	await page.goto("/", { waitUntil: "networkidle" });
 
 	await expect(page.getByRole("navigation", { name: "Hesap" })).toHaveCount(0);
-	for (const name of ["Giriş yap", "Kayıt ol"]) {
+	for (const name of ["Giriş yap", "Kayıt ol", "Aydınlatma Metni"]) {
 		await expect(page.getByRole("link", { name })).toHaveCount(0);
 	}
 	await page.goto("/tarife/010121000000", { waitUntil: "networkidle" });
 	await expect(page.getByRole("button", { name: /Favori/ })).toHaveCount(0);
-	for (const path of ["/giris", "/kayit", "/favoriler"]) {
+	for (const path of [
+		"/giris",
+		"/kayit",
+		"/parola-sifirla",
+		"/hesap",
+		"/gizlilik",
+		"/favoriler",
+	]) {
 		const response = await page.goto(path);
 		expect(response?.status(), path).toBe(404);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
