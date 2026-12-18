@@ -75,6 +75,7 @@ test("with membership off the API has no way in", async ({ request }) => {
 		"/api/auth/app/v1/auth/session",
 		"/api/auth/app/v1/account/email",
 		"/api/v1/me/",
+		"/api/v1/me/favorites/",
 	]) {
 		expect((await request.get(path)).status(), path).toBe(404);
 	}
@@ -92,6 +93,10 @@ test("with membership off the API has no way in", async ({ request }) => {
 		});
 		expect(response.status(), path).toBe(404);
 	}
+	const put = await request.put("/api/v1/me/favorites/0101/");
+	expect(put.status()).toBe(404);
+	const schema = await (await request.get("/api/v1/openapi.json")).text();
+	expect(schema).not.toContain("/api/v1/me/");
 });
 
 test("with membership off the site shows no way in", async ({ page }) => {
@@ -101,12 +106,15 @@ test("with membership off the site shows no way in", async ({ page }) => {
 	for (const name of ["Giriş yap", "Kayıt ol", "Aydınlatma Metni"]) {
 		await expect(page.getByRole("link", { name })).toHaveCount(0);
 	}
+	await page.goto("/tarife/010121000000", { waitUntil: "networkidle" });
+	await expect(page.getByRole("button", { name: /Favori/ })).toHaveCount(0);
 	for (const path of [
 		"/giris",
 		"/kayit",
 		"/parola-sifirla",
 		"/hesap",
 		"/gizlilik",
+		"/favoriler",
 	]) {
 		const response = await page.goto(path);
 		expect(response?.status(), path).toBe(404);
