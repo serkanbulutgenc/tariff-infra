@@ -83,6 +83,8 @@ services:
       REDIS_URL: redis://tariff-redis:6379/0
       # Blank turns Sentry off.
       SENTRY_DSN: ${SENTRY_DSN_BACK:-}
+      # Off until membership goes live: no API paths and no entry points.
+      MEMBERSHIP_ENABLED: &membership ${MEMBERSHIP_ENABLED:-False}
     command: python manage.py migrate --noinput
     depends_on:
       tariff-postgres:
@@ -127,6 +129,7 @@ services:
       SENTRY_DSN: ${SENTRY_DSN_FRONT:-}
       # Canonical, sitemap and robots.txt URLs use the first name.
       SITE_HOSTS: ${SITE_HOSTS:?}
+      MEMBERSHIP_ENABLED: *membership
     networks:
       default:
       caddy-net:

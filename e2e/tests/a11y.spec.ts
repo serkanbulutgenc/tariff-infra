@@ -11,6 +11,8 @@ const pages = [
 	["calculation", "/tarife/090210000000?cif=1000"],
 	["calculator error", "/tarife/010121000000?cif=0"],
 	["about", "/hakkinda"],
+	["login", "/giris"],
+	["sign-up", "/kayit"],
 	["search results", "/ara?q=bo%C5%9F+fas%C4%B1l"],
 	["no results", "/ara?q=zzzz"],
 	["empty search", "/ara"],

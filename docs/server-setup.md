@@ -62,6 +62,13 @@ migrations must stay compatible with the release before them.
 The first release has nothing to return to. It needs a front-end image that
 answers 200 on `/` before any tariff data is published.
 
+## Membership
+
+`MEMBERSHIP_ENABLED` in `~/tariff/server.env` switches sign-up and login, for the
+API and the site together. Unset means off: `/api/auth/` and `/api/v1/me/`
+answer 404 and the site shows nothing about accounts. Leave it off until the
+go-live ticket; it also needs outgoing e-mail, which is not set up yet.
+
 ## Backups
 
 `scripts/backup.sh` dumps the database (`pg_dump --format custom`) to
@@ -79,6 +86,10 @@ alert when the ping is late:
 ```cron
 15 2 * * * /home/<user>/tariff-infra/scripts/backup.sh >>/home/<user>/tariff/backup.log 2>&1
 ```
+
+The same nightly run removes expired Oturum rows (`manage.py clearsessions` in
+the django container), so it needs no crontab line of its own. A failure is only
+written to `backup.log`; the backup and its ping are unaffected.
 
 Set `BACKUP_PING_URL`, `SENTRY_DSN_BACK` and `SENTRY_DSN_FRONT` in
 `~/tariff/server.env` when those services exist (the DSNs take effect on the
