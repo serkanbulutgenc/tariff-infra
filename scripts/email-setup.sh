@@ -299,6 +299,8 @@ ask EMAIL_PORT "SMTP port [587]:"
 EMAIL_PORT="${EMAIL_PORT:-587}"
 ask EMAIL_HOST_USER "SMTP login:"
 ask_secret EMAIL_HOST_PASSWORD "SMTP password / key (hidden):"
+# The EMAIL_* values are assigned by ask and ask_secret above.
+# shellcheck disable=SC2153
 for v in "$EMAIL_HOST" "$EMAIL_PORT" "$EMAIL_HOST_USER" "$EMAIL_HOST_PASSWORD"; do
   valid_value "$v" || { warn "a value has a space, quote or \$: server.env cannot hold it; pick a different key"; exit 1; }
 done
