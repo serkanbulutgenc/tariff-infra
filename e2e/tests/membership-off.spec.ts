@@ -73,11 +73,20 @@ test("with membership off the API has no way in", async ({ request }) => {
 	for (const path of [
 		"/api/auth/app/v1/config",
 		"/api/auth/app/v1/auth/session",
+		"/api/auth/app/v1/account/email",
 		"/api/v1/me/",
 	]) {
 		expect((await request.get(path)).status(), path).toBe(404);
 	}
-	for (const path of ["auth/signup", "auth/login"]) {
+	for (const path of [
+		"auth/signup",
+		"auth/login",
+		"auth/password/request",
+		"auth/password/reset",
+		"auth/reauthenticate",
+		"account/password/change",
+		"account/email",
+	]) {
 		const response = await request.post(`/api/auth/app/v1/${path}`, {
 			data: { email: "uye@example.com", password: "uzun-ve-ozgun-parola" },
 		});
@@ -92,7 +101,7 @@ test("with membership off the site shows no way in", async ({ page }) => {
 	for (const name of ["Giriş yap", "Kayıt ol"]) {
 		await expect(page.getByRole("link", { name })).toHaveCount(0);
 	}
-	for (const path of ["/giris", "/kayit"]) {
+	for (const path of ["/giris", "/kayit", "/parola-sifirla", "/hesap"]) {
 		const response = await page.goto(path);
 		expect(response?.status(), path).toBe(404);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
