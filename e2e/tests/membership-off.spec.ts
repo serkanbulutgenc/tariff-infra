@@ -1,0 +1,103 @@
+// Production's state. It restarts the apps, so nothing else may run beside it.
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { expect, test } from "@playwright/test";
+
+const composeFile = fileURLToPath(
+	new URL("../../compose.local.yml", import.meta.url),
+);
+
+function restart(membership: "True" | "False") {
+	execFileSync(
+		"docker",
+		["compose", "-f", composeFile, "up", "--detach", "--wait", "--no-deps"]
+			.concat(["django", "front"]),
+		{
+			stdio: "inherit",
+			env: { ...process.env, MEMBERSHIP_ENABLED: membership },
+		},
+	);
+}
+
+test.beforeAll(async ({ request }) => {
+	test.setTimeout(180_000);
+	restart("False");
+	// The proxy may still hold connections to the old containers.
+	await expect
+		.poll(async () => (await request.get("/api/health/")).status())
+		.toBe(200);
+	await expect.poll(async () => (await request.get("/")).status()).toBe(200);
+});
+
+test.afterAll(() => {
+	test.setTimeout(180_000);
+	restart("True");
+});
+
+test("production has it off unless server.env switches it on", () => {
+	const config = execFileSync(
+		"docker",
+		[
+			"compose",
+			"-f",
+			fileURLToPath(
+				new URL("../../compose.production.yml", import.meta.url),
+			),
+			"--env-file",
+			fileURLToPath(new URL("../../env/server.env.example", import.meta.url)),
+			"config",
+			"--format",
+			"json",
+		],
+		{
+			encoding: "utf8",
+			// Stand-ins for what the server's file and the deploy provide.
+			env: {
+				PATH: process.env.PATH,
+				HOME: process.env.HOME,
+				DJANGO_SECRET_KEY: "e2e",
+				POSTGRES_PASSWORD: "e2e",
+				BACK_TAG: "e2e",
+				FRONT_TAG: "e2e",
+			},
+		},
+	);
+	const { services } = JSON.parse(config);
+
+	for (const name of ["tariff-django", "tariff-front"]) {
+		expect(services[name].environment.MEMBERSHIP_ENABLED, name).toBe("False");
+	}
+});
+
+test("with membership off the API has no way in", async ({ request }) => {
+	for (const path of [
+		"/api/auth/app/v1/config",
+		"/api/auth/app/v1/auth/session",
+		"/api/v1/me/",
+	]) {
+		expect((await request.get(path)).status(), path).toBe(404);
+	}
+	for (const path of ["auth/signup", "auth/login"]) {
+		const response = await request.post(`/api/auth/app/v1/${path}`, {
+			data: { email: "uye@example.com", password: "uzun-ve-ozgun-parola" },
+		});
+		expect(response.status(), path).toBe(404);
+	}
+});
+
+test("with membership off the site shows no way in", async ({ page }) => {
+	await page.goto("/", { waitUntil: "networkidle" });
+
+	await expect(page.getByRole("navigation", { name: "Hesap" })).toHaveCount(0);
+	for (const name of ["Giriş yap", "Kayıt ol"]) {
+		await expect(page.getByRole("link", { name })).toHaveCount(0);
+	}
+	for (const path of ["/giris", "/kayit"]) {
+		const response = await page.goto(path);
+		expect(response?.status(), path).toBe(404);
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+			"Sayfa bulunamadı",
+		);
+		await expect(page.getByLabel("Parola")).toHaveCount(0);
+	}
+});

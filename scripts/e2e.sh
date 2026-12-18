@@ -12,7 +12,7 @@ cleanup() {
   status=$?
   if [[ $status -ne 0 ]]; then
     "${compose[@]}" logs --no-color --tail=100 \
-      postgres elasticsearch redis migrate django front proxy || true
+      postgres elasticsearch redis mailpit migrate django front proxy || true
   fi
   if [[ -z "${KEEP:-}" ]]; then
     "${compose[@]}" down --volumes
@@ -25,6 +25,8 @@ trap cleanup EXIT
 # No page uses the cache yet, so check that Django reaches it.
 "${compose[@]}" exec -T django python manage.py shell -c \
   'from django.core.cache import cache; cache.set("e2e", 1); assert cache.get("e2e") == 1, "the cache is not reachable"'
+# A kept stack has used up the sign-up limit (5 an hour) after a few runs.
+"${compose[@]}" exec -T redis redis-cli flushdb >/dev/null
 # A kept stack already has 2026 published, and a published edition is read-only.
 if ! "${compose[@]}" exec -T django python manage.py shell -c \
   'import sys; from apps.tariff.models import Edition; sys.exit(not Edition.objects.filter(year=2026, published_at__isnull=False).exists())'; then

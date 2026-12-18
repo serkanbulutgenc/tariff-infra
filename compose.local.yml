@@ -38,6 +38,11 @@ services:
       timeout: 5s
       retries: 24
 
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - '127.0.0.1:${MAIL_PORT:-8025}:8025'
+
   migrate:
     image: &back-image ${BACK_IMAGE:-ghcr.io/serkanbulutgenc/tariff-back:main}
     environment: &back-environment
@@ -56,6 +61,11 @@ services:
       POSTGRES_PASSWORD: local-only
       ELASTICSEARCH_URL: http://elasticsearch:9200
       REDIS_URL: redis://redis:6379/0
+      # Off in production; on here so that it is tested.
+      MEMBERSHIP_ENABLED: &membership ${MEMBERSHIP_ENABLED:-True}
+      # Mail is caught: http://localhost:8025. Nothing leaves this machine.
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: '1025'
     command: python manage.py migrate --noinput
     depends_on:
       postgres:
@@ -72,6 +82,8 @@ services:
       migrate:
         condition: service_completed_successfully
       redis:
+        condition: service_started
+      mailpit:
         condition: service_started
     healthcheck:
       test:
@@ -93,6 +105,7 @@ services:
       # The public origin in canonical and sitemap URLs. Production lists bare
       # host names, served over HTTPS; this one needs its scheme and port.
       SITE_HOSTS: http://localhost:${PROXY_PORT:-8080}
+      MEMBERSHIP_ENABLED: *membership
     healthcheck:
       # Any answer counts (this path is a 404): pages fail until data is
       # published, and the import waits for this check.

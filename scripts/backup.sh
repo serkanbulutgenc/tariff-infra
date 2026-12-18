@@ -7,6 +7,10 @@
 # "prune" only prunes the local dumps; deploy.sh uses it after its
 # pre-migration dump.
 #
+# The nightly run also removes expired Oturum rows from the database (Django's
+# clearsessions). A failure there is only reported: the backup is what the ping
+# stands for.
+#
 # Off the server: with BACKUP_AGE_RECIPIENT (an age public key) and
 # BACKUP_RCLONE_REMOTE (for example gdrive:tariff-backups) both set, the nightly
 # dump is encrypted and uploaded as nightly-<UTC>.dump.age. The server cannot
@@ -19,6 +23,7 @@ set -o errexit -o nounset -o pipefail
 
 config=${TARIFF_CONFIG:-$HOME/tariff/server.env}
 postgres=${POSTGRES_CONTAINER:-tariff-tariff-postgres-1}
+django=${DJANGO_CONTAINER:-tariff-tariff-django-1}
 keep_nightly=14
 keep_pre_migration=5
 keep_remote=30
@@ -128,6 +133,8 @@ main() {
     curl --silent --show-error --fail --max-time 20 --retry 3 --output /dev/null "$url" ||
       echo "backup: the backup is fine, but pinging BACKUP_PING_URL failed" >&2
   fi
+  docker exec "$django" python manage.py clearsessions ||
+    echo "backup: the backup is fine, but clearsessions failed" >&2
 }
 
 main "$@"
