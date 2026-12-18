@@ -281,8 +281,9 @@ say "An outside service that tells you when the site is down. Nothing to copy ba
 open_url "https://uptimerobot.com/signUp"
 step "Create a free account (or log in)."
 step "Add a monitor: type HTTP(s), URL https://${SITE_HOST}/api/health/ , interval 5 minutes."
+step "Add a second one the same way: https://${SITE_HOST}/api/health/redis/ (Redis; sign-in fails without it)."
 step "Alert contact: your e-mail."
-pause "Monitor created?"
+pause "Both monitors created?"
 
 # ── 3 ─────────────────────────────────────────────────────────────────────
 stage "Backup ping"
