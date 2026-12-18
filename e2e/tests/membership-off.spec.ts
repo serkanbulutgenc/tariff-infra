@@ -76,6 +76,7 @@ test("with membership off the API has no way in", async ({ request }) => {
 		"/api/auth/app/v1/account/email",
 		"/api/v1/me/",
 		"/api/v1/me/favorites/",
+		"/api/v1/me/recent/",
 	]) {
 		expect((await request.get(path)).status(), path).toBe(404);
 	}
@@ -95,6 +96,11 @@ test("with membership off the API has no way in", async ({ request }) => {
 	}
 	const put = await request.put("/api/v1/me/favorites/0101/");
 	expect(put.status()).toBe(404);
+	const post = await request.post("/api/v1/me/recent/", {
+		data: { codes: ["0101"] },
+	});
+	expect(post.status()).toBe(404);
+	expect((await request.delete("/api/v1/me/recent/")).status()).toBe(404);
 	const schema = await (await request.get("/api/v1/openapi.json")).text();
 	expect(schema).not.toContain("/api/v1/me/");
 });
@@ -108,6 +114,11 @@ test("with membership off the site shows no way in", async ({ page }) => {
 	}
 	await page.goto("/tarife/010121000000", { waitUntil: "networkidle" });
 	await expect(page.getByRole("button", { name: /Favori/ })).toHaveCount(0);
+	await expect(page.getByRole("link", { name: "Son Ziyaretler" })).toHaveCount(
+		0,
+	);
+	// No Son Ziyaret is noted: the browser keeps nothing at all.
+	expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
 	for (const path of [
 		"/giris",
 		"/kayit",
@@ -115,6 +126,7 @@ test("with membership off the site shows no way in", async ({ page }) => {
 		"/hesap",
 		"/gizlilik",
 		"/favoriler",
+		"/son-ziyaretler",
 	]) {
 		const response = await page.goto(path);
 		expect(response?.status(), path).toBe(404);
