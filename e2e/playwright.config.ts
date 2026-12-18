@@ -12,7 +12,7 @@ export default defineConfig({
 	projects: [
 		{
 			name: "chromium",
-			testIgnore: "outage.spec.ts",
+			testIgnore: ["outage.spec.ts", "membership-off.spec.ts"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		// Takes search down, so nothing else may run beside it.
@@ -20,6 +20,13 @@ export default defineConfig({
 			name: "outage",
 			testMatch: "outage.spec.ts",
 			dependencies: ["chromium"],
+			use: { ...devices["Desktop Chrome"] },
+		},
+		// Restarts the apps with membership off, after everything else.
+		{
+			name: "membership-off",
+			testMatch: "membership-off.spec.ts",
+			dependencies: ["outage"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 	],
