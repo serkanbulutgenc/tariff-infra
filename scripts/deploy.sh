@@ -59,7 +59,8 @@ dump_database() {
 # Everything that leaves the running application containers alone.
 prepare() {
   compose pull --quiet --policy missing \
-    tariff-django tariff-front tariff-postgres tariff-elasticsearch ||
+    tariff-django tariff-front tariff-postgres tariff-elasticsearch \
+    tariff-redis ||
     die "could not pull the images"
   compose up --detach --wait tariff-postgres || die "postgres is not healthy"
   # The check also fails if it cannot run; an extra dump does no harm.
