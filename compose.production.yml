@@ -47,6 +47,21 @@ services:
       timeout: 10s
       retries: 30
 
+  # Django's cache: session cache and rate limit counters. Nothing in it needs
+  # to survive a restart, so it is never written to disk or backed up.
+  tariff-redis:
+    logging: *logging
+    image: redis:8
+    restart: unless-stopped
+    mem_limit: 128m
+    command: [redis-server, --save, '', --appendonly, 'no',
+              --maxmemory, 64mb, --maxmemory-policy, allkeys-lru]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
   # A one-off, run before the containers are replaced.
   migrate:
     logging: *logging
@@ -64,8 +79,8 @@ services:
       POSTGRES_USER: tariff
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       ELASTICSEARCH_URL: http://tariff-elasticsearch:9200
-      # There is no Redis. The default, "redis", could be another project's.
-      REDIS_URL: redis://127.0.0.1:6379/0
+      # Prefixed: a plain "redis" could be another project's.
+      REDIS_URL: redis://tariff-redis:6379/0
       # Blank turns Sentry off.
       SENTRY_DSN: ${SENTRY_DSN_BACK:-}
     command: python manage.py migrate --noinput
@@ -82,6 +97,9 @@ services:
     depends_on:
       tariff-postgres:
         condition: service_healthy
+      # Reading does not need it, so only started, not waited on for health.
+      tariff-redis:
+        condition: service_started
     networks:
       default:
       caddy-net:

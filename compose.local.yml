@@ -27,6 +27,17 @@ services:
       timeout: 10s
       retries: 30
 
+  redis:
+    image: redis:8
+    mem_limit: 128m
+    command: [redis-server, --save, '', --appendonly, 'no',
+              --maxmemory, 64mb, --maxmemory-policy, allkeys-lru]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
   migrate:
     image: &back-image ${BACK_IMAGE:-ghcr.io/serkanbulutgenc/tariff-back:main}
     environment: &back-environment
@@ -44,6 +55,7 @@ services:
       POSTGRES_USER: tariff
       POSTGRES_PASSWORD: local-only
       ELASTICSEARCH_URL: http://elasticsearch:9200
+      REDIS_URL: redis://redis:6379/0
     command: python manage.py migrate --noinput
     depends_on:
       postgres:
@@ -59,6 +71,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_started
     healthcheck:
       test:
         - CMD
