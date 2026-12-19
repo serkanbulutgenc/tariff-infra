@@ -34,6 +34,10 @@ if ! "${compose[@]}" exec -T django python manage.py shell -c \
   # groups.csv is read from the same directory.
   "${compose[@]}" exec -T django python manage.py import_rates /data/rates.csv --edition 2026
   "${compose[@]}" exec -T django python manage.py publish_edition 2026
+# new-edition.spec.ts publishes 2027; a run cut short leaves it current.
+elif ! "${compose[@]}" exec -T django python manage.py shell -c \
+  'import sys; from apps.tariff.models import Edition; sys.exit(not Edition.objects.filter(year=2026, is_current=True).exists())'; then
+  "${compose[@]}" exec -T django python manage.py publish_edition 2026
 fi
 
 pnpm --dir e2e install --frozen-lockfile

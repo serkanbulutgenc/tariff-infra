@@ -12,7 +12,11 @@ export default defineConfig({
 	projects: [
 		{
 			name: "chromium",
-			testIgnore: ["outage.spec.ts", "membership-off.spec.ts"],
+			testIgnore: [
+				"outage.spec.ts",
+				"membership-off.spec.ts",
+				"new-edition.spec.ts",
+			],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		// Takes search down, so nothing else may run beside it.
@@ -27,6 +31,13 @@ export default defineConfig({
 			name: "membership-off",
 			testMatch: "membership-off.spec.ts",
 			dependencies: ["outage"],
+			use: { ...devices["Desktop Chrome"] },
+		},
+		// Publishes another year's edition, which every other spec would see.
+		{
+			name: "new-edition",
+			testMatch: "new-edition.spec.ts",
+			dependencies: ["membership-off"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 	],
