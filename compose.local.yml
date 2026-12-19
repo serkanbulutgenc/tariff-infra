@@ -66,6 +66,8 @@ services:
       # Mail is caught: http://localhost:8025. Nothing leaves this machine.
       EMAIL_HOST: mailpit
       EMAIL_PORT: '1025'
+    volumes:
+      - deletion-ledger:/app/ledger
     command: python manage.py migrate --noinput
     depends_on:
       postgres:
@@ -78,6 +80,7 @@ services:
     volumes:
       # The synthetic data, from a tariff-back checkout matching the image.
       - ${TARIFF_BACK_DIR:-../tariff-back}/tests/fixtures/synthetic:/data:ro
+      - deletion-ledger:/app/ledger
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -131,3 +134,6 @@ services:
         condition: service_healthy
       front:
         condition: service_healthy
+
+volumes:
+  deletion-ledger:

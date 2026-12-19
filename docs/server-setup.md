@@ -110,6 +110,9 @@ alert when the ping is late:
 15 2 * * * /home/<user>/tariff-infra/scripts/backup.sh >>/home/<user>/tariff/backup.log 2>&1
 ```
 
+The same nightly run drops deletion ledger lines older than 31 days (below), once
+the new dump exists.
+
 The same nightly run removes expired Oturum rows (`manage.py clearsessions` in
 the django container), so it needs no crontab line of its own. A failure is only
 written to `backup.log`; the backup and its ping are unaffected.
@@ -140,6 +143,8 @@ first restore rehearsal.
   and in one offline copy, never on the server. Without it the copies are
   useless.
 - Only nightly dumps are uploaded; pre-migration dumps stay on the server.
+- Each dump goes with the deletion ledger of that night,
+  `nightly-<UTC time>.ledger.age`, kept and removed like the dumps.
 - The newest 30 copies are kept; older ones are deleted for good, not moved to
   Drive's trash. Copies older than 29 days go too, except the newest one, so a
   deleted account is gone from the Drive copies within about 30 days.
@@ -163,9 +168,14 @@ the old server.
    (umask 077 && age --decrypt --identity key.txt --output restore.dump nightly-<UTC time>.dump.age)
    ```
 
-3. Copy `restore.dump` to the server and load it with `restore.sh`, as below (into
-   the disposable database unless you are replacing lost data).
-4. Delete `key.txt`, and `restore.dump` on both machines.
+3. If the old server is lost, also download the newest `.ledger.age` it uploaded
+   and decrypt it the same way, to `deletions.log`. Without it, accounts deleted
+   since the dump come back.
+4. Copy `restore.dump` to the server and load it with `restore.sh`, as below (into
+   the disposable database unless you are replacing lost data), with
+   `--ledger deletions.log` if you have one. Deploy first: `restore.sh` needs a
+   release.
+5. Delete `key.txt`, and `restore.dump` on both machines.
 
 ### Restoring
 
@@ -183,6 +193,23 @@ and leaves them stopped:
 
 ```sh
 ./scripts/restore.sh --replace-live /path/to/dump
+```
+
+### Deleted accounts
+
+Every deleted account (by its owner, the clean-up or Django Admin) leaves a line
+in the deletion ledger: its number and the time, nothing else. The ledger is a
+file on the `deletion-ledger` Docker volume, outside the database. After loading a
+dump, `restore.sh` migrates the restored database to the live release and deletes
+those accounts from it again; if that step fails it says so, and the database must
+not be used until it has succeeded. Lines older than 31 days are dropped: every
+dump that old is gone. Never remove the volume (`docker compose down --volumes`).
+
+Known limit: if the whole server is lost, deletions made after the last nightly
+upload (at most about a day) cannot be replayed.
+
+```sh
+docker exec tariff-tariff-django-1 python manage.py deletion_ledger show
 ```
 
 Check the data, then deploy again (Actions → Deploy → Run workflow) to start

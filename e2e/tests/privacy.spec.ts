@@ -44,6 +44,8 @@ test("the Aydınlatma Metni is served to anyone", async ({ request }) => {
 		"2 yıl",
 		"30 günde",
 		"Google Drive",
+		"31 gün",
+		"Hesabınızı silebilirsiniz",
 	]) {
 		expect(html, text).toContain(text);
 	}

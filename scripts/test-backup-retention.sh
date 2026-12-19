@@ -10,7 +10,10 @@ failures=0
 
 cat >"$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
-if [[ $* == *pg_dump* ]]; then
+if [[ $* == *"deletion_ledger show"* ]]; then
+  [[ -z ${LEDGER_FAILS:-} ]] || exit 1
+  echo "7 2026-01-01T00:00:00+00:00"
+elif [[ $* == *pg_dump* ]]; then
   [[ -z ${PG_DUMP_FAILS:-} ]] || exit 1
   echo dump
 fi
@@ -18,14 +21,23 @@ FAKE
 cat >"$work/bin/rclone" <<'FAKE'
 #!/usr/bin/env bash
 case $1 in
-  lsf) ls "$REMOTE_DIR" ;;
+  lsf)
+    # lsf --files-only --include <pattern> <remote>
+    # shellcheck disable=SC2053
+    for file in "$REMOTE_DIR"/*; do
+      name=${file##*/}
+      [[ -e $file && $name == $4 ]] && echo "$name"
+    done
+    exit 0
+    ;;
   copyto) cp "$2" "$REMOTE_DIR/${3##*/}" ;;
   deletefile) rm "$REMOTE_DIR/${!###*/}" ;;
 esac
 FAKE
 cat >"$work/bin/age" <<'FAKE'
 #!/usr/bin/env bash
-cp "${!#}" "$5"
+# age --encrypt --recipient <key> --output <file> [<input>]
+if (($# > 5)); then cp "$6" "$5"; else cat >"$5"; fi
 FAKE
 chmod +x "$work"/bin/*
 
@@ -60,6 +72,7 @@ check() {
 }
 
 gone() { [[ ! -e $1 ]]; }
+uploaded() { compgen -G "$work/remote/nightly-*.$1.age" >/dev/null; }
 
 make_dumps() {
   old_nightly=$work/dumps/$(named nightly 40 dump)
@@ -104,6 +117,20 @@ check "prune leaves the remote alone" test -e "$older_copy"
 PG_DUMP_FAILS=1 backup || true
 check "the newest remote copy is kept however old" test -e "$only_copy"
 check "an older remote copy is not" gone "$older_copy"
+
+reset
+old_ledger=$work/remote/$(named nightly 35 ledger.age)
+touch "$old_ledger" "$work/remote/$(named nightly 2 ledger.age)"
+check "a run with the ledger succeeds" backup
+check "the dump is uploaded" uploaded dump
+check "the ledger is uploaded beside it" grep -q '^7 ' "$work"/remote/nightly-*.ledger.age
+check "an old ledger copy is removed" gone "$old_ledger"
+check "no encrypted copy is left here" test -z "$(find "$work/dumps" -name '*.age')"
+
+reset
+# shellcheck disable=SC2119
+if LEDGER_FAILS=1 backup; then check "the run fails without the ledger" false; fi
+check "no empty ledger is uploaded" gone "$(echo "$work"/remote/nightly-*.ledger.age)"
 
 if ((failures)); then
   echo "$failures failed; last output:"
