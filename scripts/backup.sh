@@ -19,6 +19,12 @@
 # Kept: the newest 14 nightly dumps and the newest 5 pre-migration dumps here,
 # and the newest 30 nightly copies on the remote, older ones deleted for good.
 # The names sort by time, so "newest" is the last by name.
+#
+# Whatever the counts allow, nothing older than 29 days is kept, here or on the
+# remote: /gizlilik promises that deleted data leaves the backups within about
+# 30 days. This runs before the dump, so that it happens when the dump fails too.
+# The one exception is the newest dump in each place, which is never removed for
+# its age: if no new one has been made for a month, it is all there is.
 set -o errexit -o nounset -o pipefail
 
 config=${TARIFF_CONFIG:-$HOME/tariff/server.env}
@@ -27,6 +33,7 @@ django=${DJANGO_CONTAINER:-tariff-tariff-django-1}
 keep_nightly=14
 keep_pre_migration=5
 keep_remote=30
+max_age_days=29
 # cron's PATH is short; rclone and age may be installed outside it.
 PATH=$PATH:/usr/local/bin:$HOME/.local/bin
 # The dump just written, and its encrypted copy while it is being uploaded.
@@ -56,7 +63,66 @@ prune() {
   done
 }
 
+# The UTC time in a dump's name, or nothing if the name has none.
+stamp() {
+  local name=${1##*/}
+  name=${name#nightly-}
+  name=${name#pre-migration-}
+  name=${name%%.*}
+  [[ $name =~ ^[0-9]{8}T[0-9]{6}Z$ ]] && printf '%s' "$name"
+  return 0
+}
+
+# Whether a dump of this name is older than max_age_days.
+expired() {
+  local at
+  at=$(stamp "$1")
+  [[ -n $at && $at < $(date -u -d "-$max_age_days days" +%Y%m%dT%H%M%SZ) ]]
+}
+
+# Delete the local dumps, and what a killed run left of one, that are too old.
+prune_expired() {
+  local file newest='' latest=''
+  local -a files
+  mapfile -t files < <(find "$dir" -maxdepth 1 -type f \
+    \( -name 'nightly-*.dump*' -o -name 'pre-migration-*.dump*' \))
+  for file in "${files[@]}"; do
+    if [[ $file == *.dump && $(stamp "$file") > $latest ]]; then
+      newest=$file latest=$(stamp "$file")
+    fi
+  done
+  for file in "${files[@]}"; do
+    if [[ $file != "$newest" ]] && expired "$file"; then
+      rm -f -- "$file"
+      echo "backup: removed $file (older than $max_age_days days)"
+    fi
+  done
+}
+
+# The same for the copies on the remote. A failure here is only reported: the
+# new dump matters more, and its upload reports a remote that is broken.
+prune_remote_expired() {
+  local remote listing i
+  local -a files=()
+  remote=$(setting BACKUP_RCLONE_REMOTE)
+  [[ -n $remote ]] && command -v rclone >/dev/null || return 0
+  if ! listing=$(rclone lsf --files-only --include 'nightly-*.dump.age' "$remote"); then
+    echo "backup: could not list $remote to remove expired copies" >&2
+    return 0
+  fi
+  [[ -z $listing ]] || mapfile -t files < <(sort <<<"$listing")
+  for ((i = 0; i < ${#files[@]} - 1; i++)); do
+    expired "${files[i]}" || continue
+    if rclone deletefile --drive-use-trash=false "${remote%/}/${files[i]}"; then
+      echo "backup: removed ${files[i]} from $remote (older than $max_age_days days)"
+    else
+      echo "backup: could not remove ${files[i]} from $remote" >&2
+    fi
+  done
+}
+
 prune_all() {
+  prune_expired
   prune nightly "$keep_nightly"
   prune pre-migration "$keep_pre_migration"
 }
@@ -123,6 +189,8 @@ main() {
     return
   fi
   [[ $# -eq 0 ]] || die "usage: backup.sh [prune]"
+  prune_expired
+  prune_remote_expired
   dump
   prune_all
   offsite

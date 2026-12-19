@@ -96,6 +96,12 @@ copies it off the server if that is set up (below), and then pings
 migrations and keeps the newest 5 (the same script prunes both). Elasticsearch
 is not backed up.
 
+No dump is kept longer than 29 days, whatever the counts allow, so that deleted
+data is out of the backups within about 30 days, as `/gizlilik` says. The newest
+dump is the exception: it stays until a newer one exists. The nightly run does
+this before it dumps, so it also works while `pg_dump` is failing. A dump you
+copy elsewhere, or rename, is outside this rule: delete it yourself.
+
 Crontab of the deploy user (`crontab -e`); the full path avoids a surprise
 working directory, and cron's silence is the alarm, so the ping service should
 alert when the ping is late:
@@ -135,8 +141,8 @@ first restore rehearsal.
   useless.
 - Only nightly dumps are uploaded; pre-migration dumps stay on the server.
 - The newest 30 copies are kept; older ones are deleted for good, not moved to
-  Drive's trash. So a deleted account is gone from the Drive copies within about
-  30 days; the dumps on the server follow their own retention, above.
+  Drive's trash. Copies older than 29 days go too, except the newest one, so a
+  deleted account is gone from the Drive copies within about 30 days.
 - If the upload or removing old copies fails, there is no ping, so the ping
   service raises the alarm. The local dump is kept either way. A missed upload is
   not retried: the next night uploads its own dump.
