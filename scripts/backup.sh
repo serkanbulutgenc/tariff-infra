@@ -11,6 +11,11 @@
 # clearsessions). A failure there is only reported: the backup is what the ping
 # stands for.
 #
+# It also drops deletion ledger lines older than 31 days, only once a new dump
+# exists, so that no dump that could be restored outlives its lines. The ledger
+# (deleted account numbers and dates) goes off the server with the dump, as
+# nightly-<UTC>.ledger.age, and is kept and removed like the dumps.
+#
 # Off the server: with BACKUP_AGE_RECIPIENT (an age public key) and
 # BACKUP_RCLONE_REMOTE (for example gdrive:tariff-backups) both set, the nightly
 # dump is encrypted and uploaded as nightly-<UTC>.dump.age. The server cannot
@@ -99,14 +104,13 @@ prune_expired() {
   done
 }
 
-# The same for the copies on the remote. A failure here is only reported: the
-# new dump matters more, and its upload reports a remote that is broken.
-prune_remote_expired() {
-  local remote listing i
+# The same for one kind of copy on the remote, dump or ledger. A failure here is
+# only reported: the new dump matters more, and its upload reports a remote that
+# is broken.
+prune_remote_kind_expired() {
+  local remote=$1 listing i
   local -a files=()
-  remote=$(setting BACKUP_RCLONE_REMOTE)
-  [[ -n $remote ]] && command -v rclone >/dev/null || return 0
-  if ! listing=$(rclone lsf --files-only --include 'nightly-*.dump.age' "$remote"); then
+  if ! listing=$(rclone lsf --files-only --include "nightly-*.$2.age" "$remote"); then
     echo "backup: could not list $remote to remove expired copies" >&2
     return 0
   fi
@@ -119,6 +123,14 @@ prune_remote_expired() {
       echo "backup: could not remove ${files[i]} from $remote" >&2
     fi
   done
+}
+
+prune_remote_expired() {
+  local remote
+  remote=$(setting BACKUP_RCLONE_REMOTE)
+  [[ -n $remote ]] && command -v rclone >/dev/null || return 0
+  prune_remote_kind_expired "$remote" dump
+  prune_remote_kind_expired "$remote" ledger
 }
 
 prune_all() {
@@ -141,11 +153,12 @@ dump() {
   dumped=$file
 }
 
-# Delete all but the newest nightly copies on the remote, bypassing its trash.
+# Delete all but the newest nightly copies of a kind (dump or ledger) on the
+# remote, bypassing its trash.
 prune_remote() {
   local remote=$1 listing i
   local -a files=()
-  listing=$(rclone lsf --files-only --include 'nightly-*.dump.age' "$remote") ||
+  listing=$(rclone lsf --files-only --include "nightly-*.$2.age" "$remote") ||
     die "uploaded, but could not list $remote to remove old copies"
   [[ -z $listing ]] || mapfile -t files < <(sort <<<"$listing")
   for ((i = 0; i < ${#files[@]} - keep_remote; i++)); do
@@ -169,7 +182,8 @@ offsite() {
   done
   name=${dumped##*/}.age
   # A run that was killed may have left its encrypted copy behind.
-  find "$dir" -maxdepth 1 -type f -name 'nightly-*.dump.age' -delete
+  find "$dir" -maxdepth 1 -type f \
+    \( -name 'nightly-*.dump.age' -o -name 'nightly-*.ledger.age' \) -delete
   encrypted=$dir/$name
   trap 'rm -f -- "$encrypted"' EXIT
   age --encrypt --recipient "$recipient" --output "$encrypted" "$dumped" ||
@@ -177,7 +191,19 @@ offsite() {
   rclone copyto "$encrypted" "${remote%/}/$name" ||
     die "could not upload the dump to $remote"
   echo "backup: uploaded $name to $remote"
-  prune_remote "$remote"
+
+  rm -f -- "$encrypted"
+  name=${name%.dump.age}.ledger.age
+  encrypted=$dir/$name
+  docker exec "$django" python manage.py deletion_ledger show |
+    age --encrypt --recipient "$recipient" --output "$encrypted" ||
+    die "could not read and encrypt the deletion ledger; it was not uploaded"
+  rclone copyto "$encrypted" "${remote%/}/$name" ||
+    die "could not upload the deletion ledger to $remote"
+  echo "backup: uploaded $name to $remote"
+
+  prune_remote "$remote" dump
+  prune_remote "$remote" ledger
 }
 
 main() {
@@ -193,6 +219,8 @@ main() {
   prune_remote_expired
   dump
   prune_all
+  docker exec "$django" python manage.py deletion_ledger prune ||
+    echo "backup: the dump is fine, but pruning the deletion ledger failed" >&2
   offsite
   # Only reached when the dump and any upload succeeded: silence is the alarm.
   local url

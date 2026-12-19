@@ -95,6 +95,10 @@ test("with membership off the API has no way in", async ({ request }) => {
 		});
 		expect(response.status(), path).toBe(404);
 	}
+	for (const path of ["/api/v1/me/export/", "/api/v1/me/delete/"]) {
+		const response = await request.post(path, { data: { password: "parola" } });
+		expect(response.status(), path).toBe(404);
+	}
 	const put = await request.put("/api/v1/me/favorites/0101/");
 	expect(put.status()).toBe(404);
 	const post = await request.post("/api/v1/me/recent/", {

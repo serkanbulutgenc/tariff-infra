@@ -85,6 +85,10 @@ services:
       SENTRY_DSN: ${SENTRY_DSN_BACK:-}
       # Off until membership goes live: no API paths and no entry points.
       MEMBERSHIP_ENABLED: &membership ${MEMBERSHIP_ENABLED:-False}
+    volumes: &back-volumes
+      # Which Hesaps were deleted, kept out of the database so that restore.sh can
+      # delete them again. The one-off command shares it: restore.sh runs it.
+      - deletion-ledger:/app/ledger
     command: python manage.py migrate --noinput
     depends_on:
       tariff-postgres:
@@ -96,6 +100,7 @@ services:
     restart: unless-stopped
     environment: *back-environment
     command: /start
+    volumes: *back-volumes
     depends_on:
       tariff-postgres:
         condition: service_healthy
@@ -153,3 +158,4 @@ networks:
 volumes:
   postgres-data:
   elasticsearch-data:
+  deletion-ledger:
