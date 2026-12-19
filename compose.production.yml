@@ -85,6 +85,14 @@ services:
       SENTRY_DSN: ${SENTRY_DSN_BACK:-}
       # Off until membership goes live: no API paths and no entry points.
       MEMBERSHIP_ENABLED: &membership ${MEMBERSHIP_ENABLED:-False}
+      # Outgoing mail (scripts/email-setup.sh). Unset, nothing can be sent but the
+      # stack still starts. The sender's name comes from the code.
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_USE_TLS: 'True'
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
     volumes: &back-volumes
       # Which Hesaps were deleted, kept out of the database so that restore.sh can
       # delete them again. The one-off command shares it: restore.sh runs it.
