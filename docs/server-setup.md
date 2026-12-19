@@ -84,7 +84,26 @@ answers 200 on `/` before any tariff data is published.
 `MEMBERSHIP_ENABLED` in `~/tariff/server.env` switches sign-up and login, for the
 API and the site together. Unset means off: `/api/auth/` and `/api/v1/me/`
 answer 404 and the site shows nothing about accounts. Leave it off until the
-go-live ticket; it also needs outgoing e-mail, which is not set up yet.
+go-live ticket; it also needs outgoing e-mail, below.
+
+## Outgoing e-mail
+
+Verification and password-reset codes go through Brevo over SMTP
+(`smtp-relay.brevo.com`, port 587, STARTTLS), from `bilgi@gtiptr.net`.
+`scripts/email-setup.sh` writes `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`,
+`EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL` (the bare address) to
+`~/tariff/server.env`; a change applies on the next deploy. The sender's name is
+set by the back end.
+
+Once deployed, check from the server that Django can send, using your own
+address:
+
+```bash
+docker exec tariff-tariff-django-1 python manage.py sendtestemail you@example.com
+```
+
+It prints nothing on success. The mail should arrive in the inbox, from
+"GTİP Tarife Bilgi", with no added footer, tracking image or rewritten link.
 
 ## Backups
 

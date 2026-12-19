@@ -44,6 +44,7 @@ test("the Aydınlatma Metni is served to anyone", async ({ request }) => {
 		"2 yıl",
 		"30 günde",
 		"Google Drive",
+		"Brevo",
 		"31 gün",
 		"Hesabınızı silebilirsiniz",
 	]) {
