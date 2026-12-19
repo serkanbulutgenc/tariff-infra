@@ -3,7 +3,13 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+	expect,
+	type Locator,
+	type Page,
+	type Request,
+	test,
+} from "@playwright/test";
 
 const password = "uzun-ve-ozgun-parola-42";
 const composeFile = fileURLToPath(
@@ -136,17 +142,27 @@ test("saved Kods stay when the next year's edition lacks them", async ({
 			/^\/ara\?q=Dam/,
 		);
 	};
-	/** The vanished Kod faded, the other under its new name, one banner. */
-	const expectPage = async (name: string, gone: number) => {
+	/** The vanished Kod faded, the other still there, one banner. */
+	const expectPage = async (
+		name: string,
+		gone: number,
+		kept = "Atlar ve eşekler:",
+	) => {
 		await expect(rows(name)).toHaveCount(2);
 		await expect(banner).toHaveCount(1);
 		await expectGone(rows(name).nth(gone));
-		await expect(rows(name).nth(1 - gone)).toContainText("Atlar ve eşekler:");
+		await expect(rows(name).nth(1 - gone)).toContainText(kept);
 		await expectAccessible(page);
 	};
 
+	// The browser's list keeps its names, and none of its Kods is sent to check it.
+	const sent: string[] = [];
+	const listen = (request: Request) => sent.push(request.url());
+	page.on("request", listen);
 	await page.goto("/son-ziyaretler", { waitUntil: "networkidle" });
-	await expectPage("Son Ziyaretler", 0);
+	await expectPage("Son Ziyaretler", 0, "Canlı atlar, eşekler:");
+	page.off("request", listen);
+	expect(sent.filter((url) => /\/(nodes|me)\/(\d|recent)/.test(url))).toEqual([]);
 
 	await page.goto("/giris", { waitUntil: "networkidle" });
 	await main.getByLabel("E-posta").fill(email);
@@ -162,7 +178,8 @@ test("saved Kods stay when the next year's edition lacks them", async ({
 	await main.getByRole("link", { name: "İthalat" }).click();
 	await expectPage("İthalat", 1);
 
-	// The browser's list merged into the Hesap's; the vanished Kod stayed.
+	// The vanished Kod is the Hesap's own visit: merging the browser's list at
+	// login passes over a Kod the current edition lacks.
 	await account.getByRole("link", { name: "Son Ziyaretler" }).click();
 	await expectPage("Son Ziyaretler", 1);
 
