@@ -21,6 +21,9 @@ jobs:
       - run: docker compose -f compose.local.yml config --quiet
       - run: shellcheck scripts/*.sh
       - run: scripts/test-deploy-state.sh
+      - run: scripts/test-cleanup-accounts.sh
+      - run: scripts/test-backup-retention.sh
+      - run: scripts/test-restore.sh
       # The dummy values stand in for the server's secrets.
       - run: docker compose -f compose.production.yml --env-file env/server.env.example config --quiet
         env:
