@@ -318,10 +318,17 @@ stage "Encryption key"
 say "The server gets only the public key: it can encrypt but never decrypt."
 RECIPIENT=$(rssh "$SERVER" "sed -n 's/^BACKUP_AGE_RECIPIENT=//p' ~/tariff/server.env | tail -n 1")
 RECIPIENT="${RECIPIENT:-$(_existing BACKUP_AGE_RECIPIENT || true)}"
+# A post-quantum key (age1pq1...) needs a newer age than the server's Debian package.
+if [[ "$RECIPIENT" == age1pq1* ]]; then
+  warn "the saved public key is post-quantum, which the server's age cannot use; making a new one"
+  warn "delete the old private key from your password manager and offline copy"
+  RECIPIENT=''
+fi
 if [[ -n "$RECIPIENT" ]] && confirm "A public key exists ($RECIPIENT). Keep it (you have its private key)?"; then
   say "Keeping it. The next stage checks your private key against it."
 else
-  age-keygen -o "$WORK/age.key" 2>/dev/null
+  # -pq=false asks for a classic key; an age-keygen without the flag only makes those.
+  age-keygen -pq=false -o "$WORK/age.key" 2>/dev/null || age-keygen -o "$WORK/age.key" 2>/dev/null
   RECIPIENT=$(age-keygen -y "$WORK/age.key")
   warn "This is the private key. Without it no backup can ever be read."
   printf '\n    %s\n\n' "$(grep '^AGE-SECRET-KEY-' "$WORK/age.key")"
