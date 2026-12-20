@@ -113,3 +113,13 @@ _Avoid_: Koleksiyon, klasör
 **Son Ziyaret**:
 Bir Kodlu Düğüm sayfasının yakın zamanda açıldığının kaydı; en yeniden eskiye sıralanır ve aynı Kod yeniden açılınca başa taşınır. Ziyaretçide yalnızca o tarayıcıda, Üye'de Hesap'a bağlı tutulur. Cetvel Sürümü'ne değil Kod'a bağlıdır.
 _Avoid_: Geçmiş, history
+
+### Yazılar
+
+**Yazı**:
+Sitede yayımlanan bir içerik: elle yazılır ya da resmî bir kaynaktan çekilen başlık ve bağlantıdan başlatılır. Herkese açıktır; sıfır ya da daha çok Kod'a bağlanabilir. Ya yayında değildir ya da yayındadır.
+_Avoid_: Duyuru, haber, makale, blog yazısı; yayında olmayan Yazı için "Taslak Sürüm" (o bir Cetvel Sürümü'dür)
+
+**Yönetici**:
+Yönetim panelini kullanabilen, personel olarak işaretlenmiş Hesap'ın sahibi.
+_Avoid_: Admin, editör, moderatör
