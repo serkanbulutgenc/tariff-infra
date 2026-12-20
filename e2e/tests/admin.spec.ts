@@ -101,7 +101,12 @@ const token = (page: Page) =>
 	page.evaluate(() => localStorage.getItem("tariff.session") ?? "");
 
 async function expectNoPanel(page: Page) {
-	for (const path of ["/yonetim", "/yonetim/uyeler", "/yonetim/kurulum"]) {
+	for (const path of [
+		"/yonetim",
+		"/yonetim/uyeler",
+		"/yonetim/yazilar",
+		"/yonetim/kurulum",
+	]) {
 		await page.goto(path, { waitUntil: "networkidle" });
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 			"Sayfa bulunamadı",
@@ -142,7 +147,7 @@ test("a Üye sees nothing of the panel", async ({ page, request }) => {
 	// No code is asked of a Üye, and none can be set up.
 	await expectNoPanel(page);
 	const headers = { "X-Session-Token": await token(page) };
-	for (const path of [session, totpEndpoint]) {
+	for (const path of [session, totpEndpoint, "/api/v1/yonetim/yazilar/"]) {
 		expect((await request.get(path, { headers })).status(), path).toBe(404);
 	}
 	const search = await request.post("/api/v1/yonetim/uyeler/search/", {
