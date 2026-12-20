@@ -88,8 +88,9 @@ go-live ticket; it also needs outgoing e-mail, below.
 
 ## Outgoing e-mail
 
-Verification and password-reset codes go through Brevo over SMTP
-(`smtp-relay.brevo.com`, port 587, STARTTLS), from `bilgi@gtiptr.net`.
+Verification and password-reset codes go through the GoDaddy mailbox
+`bilgi@gtiptr.net` over SMTP (`smtpout.secureserver.net`, port 587, STARTTLS).
+The mailbox password is in `server.env`, so re-run the wizard after changing it.
 `scripts/email-setup.sh` writes `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`,
 `EMAIL_HOST_PASSWORD` and `DEFAULT_FROM_EMAIL` (the bare address) to
 `~/tariff/server.env`; a change applies on the next deploy. The sender's name is
