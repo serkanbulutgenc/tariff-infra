@@ -85,6 +85,7 @@ test("with membership off the API has no way in", async ({ request }) => {
 		"/api/v1/me/recent/",
 		"/api/v1/me/lists/",
 		"/api/v1/yonetim/oturum/",
+		"/api/v1/yonetim/yazilar/",
 	]) {
 		expect((await request.get(path)).status(), path).toBe(404);
 	}
@@ -151,6 +152,7 @@ test("with membership off the site shows no way in", async ({ page }) => {
 		"/listeler",
 		"/yonetim",
 		"/yonetim/kurulum",
+		"/yonetim/yazilar",
 	]) {
 		const response = await page.goto(path);
 		expect(response?.status(), path).toBe(404);
