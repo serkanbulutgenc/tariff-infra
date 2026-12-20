@@ -59,6 +59,7 @@ check "after migrating" test "$(line 'manage.py migrate --noinput')" -lt "$(line
 
 check "with a ledger file" restore --replace-live --ledger "$work/ledger" "$work/some.dump"
 check "it is given to the replay" grep -q '^7 ' "$work/stdin"
+check "with the worker stopped" logged 'stop tariff-tariff-worker-1'
 check "on the live database" logged 'POSTGRES_DB=tariff migrate python manage.py deletion_ledger replay --stdin'
 
 check "a missing ledger file is refused" fails restore --ledger "$work/none" "$work/some.dump"

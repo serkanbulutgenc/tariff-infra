@@ -8,7 +8,7 @@
 #   ./scripts/restore.sh ~/backups/nightly-20260101T020000Z.dump
 #
 # Restoring over the live database "tariff" needs --replace-live. It stops
-# the django and front containers first and leaves them stopped; deploy
+# the django, front and worker containers first and leaves them stopped; deploy
 # again (or `docker start` them) once the data looks right.
 #
 # A dump holds accounts that were deleted after it was made. So once it is
@@ -91,6 +91,10 @@ main() {
   if [[ $replace_live == yes ]]; then
     echo "restore: stopping the application containers"
     docker stop tariff-tariff-django-1 tariff-tariff-front-1 >/dev/null
+    # A release from before the worker has none.
+    if docker inspect tariff-tariff-worker-1 >/dev/null 2>&1; then
+      docker stop tariff-tariff-worker-1 >/dev/null
+    fi
   fi
 
   echo "restore: recreating database $into"
@@ -103,7 +107,7 @@ main() {
     die "loaded $into, but the deleted accounts were NOT deleted from it again; do not use it, fix the error and run restore.sh again"
   echo "restore: done; database $into holds the dump"
   if [[ $replace_live == yes ]]; then
-    echo "restore: django and front are stopped; check the data, then deploy or docker start them"
+    echo "restore: django, front and the worker are stopped; check the data, then deploy or docker start them"
   fi
 }
 

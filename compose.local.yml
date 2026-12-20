@@ -31,7 +31,7 @@ services:
     image: redis:8
     mem_limit: 128m
     command: [redis-server, --save, '', --appendonly, 'no',
-              --maxmemory, 64mb, --maxmemory-policy, allkeys-lru]
+              --maxmemory, 64mb, --maxmemory-policy, volatile-lru]
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
@@ -101,6 +101,30 @@ services:
       interval: 5s
       timeout: 10s
       retries: 24
+
+  # Long jobs, as in production.
+  worker:
+    image: *back-image
+    # The memory limit can stop the whole container.
+    restart: unless-stopped
+    mem_limit: 512m
+    environment: *back-environment
+    command: [celery, -A, config.celery_app, worker, --loglevel=INFO,
+              --concurrency=1, --disable-prefetch, --max-tasks-per-child=1]
+    volumes:
+      - deletion-ledger:/app/ledger
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - celery --broker "$$REDIS_URL" inspect ping --destination "celery@$$HOSTNAME" --timeout 5
+      interval: 15s
+      timeout: 15s
+      retries: 8
 
   front:
     image: ${FRONT_IMAGE:-ghcr.io/serkanbulutgenc/tariff-front:main}

@@ -103,6 +103,23 @@ responds() {
   [[ $code == 200 ]]
 }
 
+# Whether the release being started or restored has a worker; older ones do not.
+has_worker() {
+  grep -qx tariff-worker <<<"$(compose config --services)"
+}
+
+# Replace the worker and wait until it takes jobs. It cannot without Redis, and
+# a Redis outage must not fail a release: then it is only started.
+switch_worker() {
+  has_worker || return 0
+  compose up --detach --wait --wait-timeout "$health_timeout" tariff-worker &&
+    return 0
+  if [[ $(compose exec -T tariff-redis redis-cli ping 2>/dev/null) == PONG ]]; then
+    return 1
+  fi
+  log "Redis does not answer; the worker could not be checked"
+}
+
 # Replace the containers and check them; fail if not healthy in time.
 switch() {
   local deadline hosts host port
@@ -115,6 +132,7 @@ switch() {
   compose up --detach tariff-elasticsearch || return 1
   compose up --detach --wait --wait-timeout "$health_timeout" \
     tariff-django tariff-front || return 1
+  switch_worker || return 1
   update_caddy || return 1
   until responds "$host" "$port" /api/health/ && responds "$host" "$port" /; do
     if ((SECONDS >= deadline)); then
@@ -183,10 +201,14 @@ main() {
   fi
 
   compose logs --no-color --tail 50 tariff-django tariff-front >&2 || true
+  compose logs --no-color --tail 50 tariff-worker >&2 || true
   [[ -s $releases ]] || die "not healthy, and there is no earlier release to return to"
   local _ previous_infra
   read -r _ back front previous_infra < <(tail -n 1 "$releases")
   log "not healthy; returning to back $back, front $front, infra $previous_infra"
+  # Removed while this commit still names it: a release without a worker would
+  # otherwise leave the new one running.
+  compose rm --stop --force tariff-worker || log "could not remove the worker"
   checkout "$previous_infra"
   # No migrate: migrations stay compatible with the release before them.
   switch || die "could not restore the earlier release cleanly; check the site"

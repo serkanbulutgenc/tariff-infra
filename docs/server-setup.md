@@ -29,7 +29,8 @@ a monitor made before the second one existed has to be added by hand.
 
 Both answer 200 when well and 503 when not. Nothing else may ask for the Redis
 address: a container health check or a deploy that did would treat a Redis
-outage as a site outage. Add that monitor once the release that has the address
+outage as a site outage. (The worker's own health check does need Redis; a
+deploy ignores it while Redis does not answer.) Add that monitor once the release that has the address
 is live; before that it answers 404.
 
 ## Host names
@@ -59,6 +60,20 @@ image was published.
 
 The secrets are `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_TARGET` and
 `DEPLOY_SSH_PORT` here, and `TARIFF_INFRA_DISPATCH_TOKEN` in the app repos.
+
+## Worker
+
+`tariff-worker` runs the long jobs, one at a time, from a queue in Redis (ADR
+0004). It is the back-end image with a 512 MB memory limit, as the server is
+shared. A deploy waits for it to take jobs and rolls back if it does not.
+
+What became of each job is in the database (`/admin`, Jobs). A job cut short by a
+restart, a deploy or the memory limit shows as failed and is not run again. One
+that was still waiting when Redis restarted is lost and stays "Sırada" (queued).
+
+```bash
+docker logs --tail 100 tariff-tariff-worker-1
+```
 
 ## Deploying by hand on the server
 
