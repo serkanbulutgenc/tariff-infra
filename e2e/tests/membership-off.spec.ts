@@ -7,6 +7,7 @@ const composeFile = fileURLToPath(
 	new URL("../../compose.local.yml", import.meta.url),
 );
 
+// The management panel goes off with it: production has both off.
 function restart(membership: "True" | "False") {
 	execFileSync(
 		"docker",
@@ -14,7 +15,11 @@ function restart(membership: "True" | "False") {
 			.concat(["django", "front"]),
 		{
 			stdio: "inherit",
-			env: { ...process.env, MEMBERSHIP_ENABLED: membership },
+			env: {
+				...process.env,
+				MEMBERSHIP_ENABLED: membership,
+				ADMIN_PANEL_ENABLED: membership,
+			},
 		},
 	);
 }
@@ -66,6 +71,7 @@ test("production has it off unless server.env switches it on", () => {
 
 	for (const name of ["tariff-django", "tariff-front"]) {
 		expect(services[name].environment.MEMBERSHIP_ENABLED, name).toBe("False");
+		expect(services[name].environment.ADMIN_PANEL_ENABLED, name).toBe("False");
 	}
 });
 
@@ -78,6 +84,7 @@ test("with membership off the API has no way in", async ({ request }) => {
 		"/api/v1/me/favorites/",
 		"/api/v1/me/recent/",
 		"/api/v1/me/lists/",
+		"/api/v1/yonetim/oturum/",
 	]) {
 		expect((await request.get(path)).status(), path).toBe(404);
 	}
@@ -112,6 +119,7 @@ test("with membership off the API has no way in", async ({ request }) => {
 	expect(entry.status()).toBe(404);
 	const schema = await (await request.get("/api/v1/openapi.json")).text();
 	expect(schema).not.toContain("/api/v1/me/");
+	expect(schema).not.toContain("/api/v1/yonetim/");
 });
 
 test("with membership off the site shows no way in", async ({ page }) => {
@@ -141,6 +149,8 @@ test("with membership off the site shows no way in", async ({ page }) => {
 		"/favoriler",
 		"/son-ziyaretler",
 		"/listeler",
+		"/yonetim",
+		"/yonetim/kurulum",
 	]) {
 		const response = await page.goto(path);
 		expect(response?.status(), path).toBe(404);

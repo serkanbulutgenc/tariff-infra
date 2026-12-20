@@ -63,6 +63,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       # Off in production; on here so that it is tested.
       MEMBERSHIP_ENABLED: &membership ${MEMBERSHIP_ENABLED:-True}
+      ADMIN_PANEL_ENABLED: &panel ${ADMIN_PANEL_ENABLED:-True}
       # Mail is caught: http://localhost:8025. Nothing leaves this machine.
       EMAIL_HOST: mailpit
       EMAIL_PORT: '1025'
@@ -109,6 +110,7 @@ services:
       # host names, served over HTTPS; this one needs its scheme and port.
       SITE_HOSTS: http://localhost:${PROXY_PORT:-8080}
       MEMBERSHIP_ENABLED: *membership
+      ADMIN_PANEL_ENABLED: *panel
     healthcheck:
       # Any answer counts (this path is a 404): pages fail until data is
       # published, and the import waits for this check.
