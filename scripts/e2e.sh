@@ -12,7 +12,7 @@ cleanup() {
   status=$?
   if [[ $status -ne 0 ]]; then
     "${compose[@]}" logs --no-color --tail=100 \
-      postgres elasticsearch redis mailpit migrate django front proxy || true
+      postgres elasticsearch redis mailpit migrate django worker front proxy || true
   fi
   if [[ -z "${KEEP:-}" ]]; then
     "${compose[@]}" down --volumes
@@ -21,7 +21,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-"${compose[@]}" up --detach --wait proxy elasticsearch
+"${compose[@]}" up --detach --wait proxy elasticsearch worker
 # No page uses the cache yet, so check that Django reaches it.
 "${compose[@]}" exec -T django python manage.py shell -c \
   'from django.core.cache import cache; cache.set("e2e", 1); assert cache.get("e2e") == 1, "the cache is not reachable"'

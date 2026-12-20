@@ -47,15 +47,16 @@ services:
       timeout: 10s
       retries: 30
 
-  # Django's cache: session cache and rate limit counters. Nothing in it needs
-  # to survive a restart, so it is never written to disk or backed up.
+  # Django's cache (session cache and rate limit counters) and the worker's
+  # queue. Nothing in it needs to survive a restart, so it is never written to
+  # disk or backed up. Only cache entries, which all expire, are evicted.
   tariff-redis:
     logging: *logging
     image: redis:8
     restart: unless-stopped
     mem_limit: 128m
     command: [redis-server, --save, '', --appendonly, 'no',
-              --maxmemory, 64mb, --maxmemory-policy, allkeys-lru]
+              --maxmemory, 64mb, --maxmemory-policy, volatile-lru]
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
@@ -133,6 +134,35 @@ services:
       interval: 5s
       timeout: 10s
       retries: 24
+
+  # Long jobs, one at a time (ADR 0004). What became of each is in the database:
+  # one cut short by a restart or the memory limit shows as failed.
+  tariff-worker:
+    logging: *logging
+    image: *back-image
+    restart: unless-stopped
+    # The server is shared.
+    mem_limit: 512m
+    environment: *back-environment
+    # One process, replaced after each job so that its memory is given back.
+    # Nothing is reserved ahead: a killed worker would hold it for an hour.
+    command: [celery, -A, config.celery_app, worker, --loglevel=INFO,
+              --concurrency=1, --disable-prefetch, --max-tasks-per-child=1]
+    volumes: *back-volumes
+    depends_on:
+      tariff-postgres:
+        condition: service_healthy
+      tariff-redis:
+        condition: service_started
+    healthcheck:
+      # Answers only if connected to the queue. It asks Redis, so deploy.sh
+      # does not judge the worker while Redis is down.
+      test:
+        - CMD-SHELL
+        - celery --broker "$$REDIS_URL" inspect ping --destination "celery@$$HOSTNAME" --timeout 5
+      interval: 15s
+      timeout: 15s
+      retries: 8
 
   tariff-front:
     logging: *logging
