@@ -85,6 +85,8 @@ services:
       SENTRY_DSN: ${SENTRY_DSN_BACK:-}
       # Off until membership goes live: no API paths and no entry points.
       MEMBERSHIP_ENABLED: &membership ${MEMBERSHIP_ENABLED:-False}
+      # The management panel, /yonetim. Off until it goes live; needs membership.
+      ADMIN_PANEL_ENABLED: &panel ${ADMIN_PANEL_ENABLED:-False}
       # Outgoing mail (scripts/email-setup.sh). Unset, nothing can be sent but the
       # stack still starts. The sender's name comes from the code.
       EMAIL_HOST: ${EMAIL_HOST:-}
@@ -143,6 +145,7 @@ services:
       # Canonical, sitemap and robots.txt URLs use the first name.
       SITE_HOSTS: ${SITE_HOSTS:?}
       MEMBERSHIP_ENABLED: *membership
+      ADMIN_PANEL_ENABLED: *panel
     networks:
       default:
       caddy-net:

@@ -86,6 +86,35 @@ API and the site together. Unset means off: `/api/auth/` and `/api/v1/me/`
 answer 404 and the site shows nothing about accounts. Leave it off until the
 go-live ticket; it also needs outgoing e-mail, below.
 
+## Yönetici
+
+A Yönetici is a staff Hesap with an authenticator app (ADR 0003). `/admin` asks
+for its code, whether or not the panel is on, and lets nobody in without one.
+
+`ADMIN_PANEL_ENABLED` in `~/tariff/server.env` switches the management panel,
+`/yonetim`, for the API and the site together. Unset means off. It also needs
+`MEMBERSHIP_ENABLED`. Leave it off until the go-live ticket.
+
+Set up the authenticator app from the server's shell. It prints a QR code and
+the key, then asks for the code the app shows:
+
+```bash
+docker exec -it tariff-tariff-django-1 python manage.py staff_totp you@example.com
+```
+
+With the panel on, a staff Hesap can also do this on the site: log in, then open
+`/yonetim/kurulum`. Do it as soon as the account exists, so that the password
+alone never lets someone else set up theirs.
+
+**Lost phone:** run the same command again to set up a new one, or remove it:
+
+```bash
+docker exec tariff-tariff-django-1 python manage.py staff_totp you@example.com --reset
+```
+
+Either ends the panel and `/admin` access of every Oturum opened with the old
+one. Change the password too if the phone may be in someone else's hands.
+
 ## Outgoing e-mail
 
 Verification and password-reset codes go through the GoDaddy mailbox
