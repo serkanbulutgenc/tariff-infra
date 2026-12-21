@@ -5,12 +5,17 @@ set -o errexit -o nounset -o pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-mkdir "$work/bin" "$work/dumps" "$work/remote"
+mkdir "$work/bin" "$work/dumps" "$work/remote" "$work/media"
+echo picture >"$work/media/0123456789abcdef0123456789abcdef.png"
 failures=0
 
 cat >"$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
-if [[ $* == *"deletion_ledger show"* ]]; then
+if [[ $* == *" tar --create "* ]]; then
+  [[ -z ${MEDIA_FAILS:-} ]] || exit 1
+  # A real tar, as the container's would be, of what the test put in "media".
+  tar --create --file - --directory "$MEDIA_SRC" .
+elif [[ $* == *"deletion_ledger show"* ]]; then
   [[ -z ${LEDGER_FAILS:-} ]] || exit 1
   echo "7 2026-01-01T00:00:00+00:00"
 elif [[ $* == *pg_dump* ]]; then
@@ -48,6 +53,7 @@ printf 'BACKUP_DIR=%s\nBACKUP_AGE_RECIPIENT=age1test\nBACKUP_RCLONE_REMOTE=fake:
 # shellcheck disable=SC2120,SC2119
 backup() {
   PATH=$work/bin:$PATH TARIFF_CONFIG=$work/server.env REMOTE_DIR=$work/remote \
+    MEDIA_SRC=$work/media \
     "$repo/scripts/backup.sh" "$@" >"$work/log" 2>&1
 }
 
@@ -72,6 +78,8 @@ check() {
 }
 
 gone() { [[ ! -e $1 ]]; }
+newest_media() { find "$work/remote" -name 'nightly-*.media.age' | sort | tail -n 1; }
+has_picture() { tar --list --file "$1" | grep -q 0123456789abcdef0123456789abcdef.png; }
 uploaded() { compgen -G "$work/remote/nightly-*.$1.age" >/dev/null; }
 
 make_dumps() {
@@ -131,6 +139,20 @@ reset
 # shellcheck disable=SC2119
 if LEDGER_FAILS=1 backup; then check "the run fails without the ledger" false; fi
 check "no empty ledger is uploaded" gone "$(echo "$work"/remote/nightly-*.ledger.age)"
+
+reset
+old_media=$work/remote/$(named nightly 35 media.age)
+touch "$old_media" "$work/remote/$(named nightly 2 media.age)"
+check "a run with media succeeds" backup
+check "the media is uploaded beside the dump" uploaded media
+check "as a tar of the folder" has_picture "$(newest_media)"
+check "an old media copy is removed" gone "$old_media"
+check "no encrypted copy is left here" test -z "$(find "$work/dumps" -name '*.age')"
+
+reset
+# shellcheck disable=SC2119
+if MEDIA_FAILS=1 backup; then check "the run fails without the media" false; fi
+check "no empty media copy is uploaded" gone "$(echo "$work"/remote/nightly-*.media.age)"
 
 if ((failures)); then
   echo "$failures failed; last output:"

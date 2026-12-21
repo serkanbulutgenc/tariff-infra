@@ -100,6 +100,9 @@ services:
       # Which Hesaps were deleted, kept out of the database so that restore.sh can
       # delete them again. The one-off command shares it: restore.sh runs it.
       - deletion-ledger:/app/ledger
+      # Pictures and attachments uploaded in the panel, served at /media/. Backed
+      # up with the database by backup.sh; restore.sh --media puts them back.
+      - media:/app/tariff_code/media
     command: python manage.py migrate --noinput
     depends_on:
       tariff-postgres:
@@ -200,3 +203,4 @@ volumes:
   postgres-data:
   elasticsearch-data:
   deletion-ledger:
+  media:

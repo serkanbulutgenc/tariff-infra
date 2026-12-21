@@ -16,6 +16,12 @@
 # (deleted account numbers and dates) goes off the server with the dump, as
 # nightly-<UTC>.ledger.age, and is kept and removed like the dumps.
 #
+# The pictures and attachments uploaded in the panel (the media volume) go the
+# same way, as nightly-<UTC>.media.age, a tar of the whole folder. They are only
+# on the server's disk otherwise, so without the off-site copy they are not backed
+# up. They are kept and removed like the dumps; an upload from after the last
+# nightly run is lost with the server, like a Yazı written after the last dump.
+#
 # Off the server: with BACKUP_AGE_RECIPIENT (an age public key) and
 # BACKUP_RCLONE_REMOTE (for example gdrive:tariff-backups) both set, the nightly
 # dump is encrypted and uploaded as nightly-<UTC>.dump.age. The server cannot
@@ -35,6 +41,8 @@ set -o errexit -o nounset -o pipefail
 config=${TARIFF_CONFIG:-$HOME/tariff/server.env}
 postgres=${POSTGRES_CONTAINER:-tariff-tariff-postgres-1}
 django=${DJANGO_CONTAINER:-tariff-tariff-django-1}
+# Where the django container keeps uploads (the media volume).
+media_dir=/app/tariff_code/media
 keep_nightly=14
 keep_pre_migration=5
 keep_remote=30
@@ -131,6 +139,7 @@ prune_remote_expired() {
   [[ -n $remote ]] && command -v rclone >/dev/null || return 0
   prune_remote_kind_expired "$remote" dump
   prune_remote_kind_expired "$remote" ledger
+  prune_remote_kind_expired "$remote" media
 }
 
 prune_all() {
@@ -183,7 +192,8 @@ offsite() {
   name=${dumped##*/}.age
   # A run that was killed may have left its encrypted copy behind.
   find "$dir" -maxdepth 1 -type f \
-    \( -name 'nightly-*.dump.age' -o -name 'nightly-*.ledger.age' \) -delete
+    \( -name 'nightly-*.dump.age' -o -name 'nightly-*.ledger.age' \
+    -o -name 'nightly-*.media.age' \) -delete
   encrypted=$dir/$name
   trap 'rm -f -- "$encrypted"' EXIT
   age --encrypt --recipient "$recipient" --output "$encrypted" "$dumped" ||
@@ -202,8 +212,20 @@ offsite() {
     die "could not upload the deletion ledger to $remote"
   echo "backup: uploaded $name to $remote"
 
+
+  rm -f -- "$encrypted"
+  name=${name%.ledger.age}.media.age
+  encrypted=$dir/$name
+  docker exec "$django" tar --create --file - --directory "$media_dir" . |
+    age --encrypt --recipient "$recipient" --output "$encrypted" ||
+    die "could not read and encrypt the media files; they were not uploaded"
+  rclone copyto "$encrypted" "${remote%/}/$name" ||
+    die "could not upload the media files to $remote"
+  echo "backup: uploaded $name to $remote"
+
   prune_remote "$remote" dump
   prune_remote "$remote" ledger
+  prune_remote "$remote" media
 }
 
 main() {
