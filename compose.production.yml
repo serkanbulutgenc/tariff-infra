@@ -103,6 +103,10 @@ services:
       # Pictures and attachments uploaded in the panel, served at /media/. Backed
       # up with the database by backup.sh; restore.sh --media puts them back.
       - media:/app/tariff_code/media
+      # The tariff files the Yönetici uploads (django writes them, the worker reads
+      # them) and the database dumps the worker takes before an import. Not
+      # served by anything, and not backed up: the files are the Yönetici's own.
+      - tariff-sources:/app/sources
     command: python manage.py migrate --noinput
     depends_on:
       tariff-postgres:
@@ -204,3 +208,4 @@ volumes:
   elasticsearch-data:
   deletion-ledger:
   media:
+  tariff-sources:
