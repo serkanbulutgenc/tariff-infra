@@ -110,6 +110,12 @@ for its code, whether or not the panel is on, and lets nobody in without one.
 `/yonetim`, for the API and the site together. Unset means off. It also needs
 `MEMBERSHIP_ENABLED`. Leave it off until the go-live ticket.
 
+`YAZI_ENABLED` in the same file switches the public Yazı pages: `/yazilar`,
+`/yazilar/{slug}`, their sitemap file, the three latest on the home page and the
+links on the Kod pages. Unset means off, and then each of those is a 404 or simply
+not there. It is independent of the panel: the panel can write Yazılar while they
+are not shown. Leave it off until the go-live ticket.
+
 Set up the authenticator app from the server's shell. It prints a QR code and
 the key, then asks for the code the app shows:
 
