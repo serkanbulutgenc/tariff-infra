@@ -69,6 +69,7 @@ services:
       EMAIL_PORT: '1025'
     volumes:
       - deletion-ledger:/app/ledger
+      - media:/app/tariff_code/media
     command: python manage.py migrate --noinput
     depends_on:
       postgres:
@@ -82,6 +83,7 @@ services:
       # The synthetic data, from a tariff-back checkout matching the image.
       - ${TARIFF_BACK_DIR:-../tariff-back}/tests/fixtures/synthetic:/data:ro
       - deletion-ledger:/app/ledger
+      - media:/app/tariff_code/media
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -113,6 +115,7 @@ services:
               --concurrency=1, --disable-prefetch, --max-tasks-per-child=1]
     volumes:
       - deletion-ledger:/app/ledger
+      - media:/app/tariff_code/media
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -163,3 +166,4 @@ services:
 
 volumes:
   deletion-ledger:
+  media:

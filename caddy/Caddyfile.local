@@ -1,6 +1,7 @@
 :80 {
-	# /static/ is the admin's styling, served by django through whitenoise.
-	@django path /api /api/* /admin /admin/* /static/*
+	# /static/ is the admin's styling, served by django through whitenoise;
+	# /media/ is what the panel uploaded, served by django.
+	@django path /api /api/* /admin /admin/* /static/* /media/*
 	handle @django {
 		# Django's ALLOWED_HOSTS lists "localhost", with or without the port.
 		reverse_proxy django:5000

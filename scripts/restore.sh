@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# restore.sh [--into <database>] [--replace-live] [--ledger <file>] <dump file>
+# restore.sh [--into <database>] [--replace-live] [--ledger <file>] [--media <file>] <dump file>
 #
 # Restore a dump made by backup.sh or deploy.sh. By default it loads into a
 # disposable database, tariff_restore (dropped first if it exists), so a dump
@@ -16,6 +16,11 @@
 # in the deletion ledger is deleted from it again. The ledger is on this server;
 # on a new server, give the one from the backup with --ledger (decrypted, see
 # docs/server-setup.md). This needs a deployed release (releases.log).
+#
+# --media <file> puts back the uploaded pictures and attachments from the tar
+# made by backup.sh (nightly-<UTC>.media.age, decrypted). It only goes with
+# --replace-live, as it writes into the live media volume, and only adds files:
+# names are random and never reused, so nothing there is overwritten.
 set -o errexit -o nounset -o pipefail
 
 postgres=${POSTGRES_CONTAINER:-tariff-tariff-postgres-1}
@@ -39,6 +44,14 @@ psql() {
     --no-psqlrc --set ON_ERROR_STOP=1 "$@"
 }
 
+# Unpack the media tar into the live media volume, as the django user.
+restore_media() {
+  echo "restore: unpacking the media files"
+  BACK_TAG=$back FRONT_TAG=$front \
+    docker compose --file "$compose_file" --env-file "$config" \
+    run --rm --no-deps -T migrate tar --extract --file - --directory /app/tariff_code/media <"$1"
+}
+
 # A manage.py command of the live release, against the restored database.
 manage() {
   BACK_TAG=$back FRONT_TAG=$front \
@@ -58,12 +71,13 @@ delete_again() {
 }
 
 main() {
-  local dump='' ledger=''
+  local dump='' ledger='' media=''
   while (($#)); do
     case $1 in
       --into) into=${2:?--into needs a database name}; shift 2 ;;
       --replace-live) replace_live=yes; shift ;;
       --ledger) ledger=${2:?--ledger needs a file}; shift 2 ;;
+      --media) media=${2:?--media needs a file}; shift 2 ;;
       -*) die "unknown option $1" ;;
       *) [[ -z $dump ]] || die "only one dump file"; dump=$1; shift ;;
     esac
@@ -72,7 +86,7 @@ main() {
     into=tariff_restore
     [[ $replace_live == no ]] || into=$live
   fi
-  [[ -n $dump ]] || die "usage: restore.sh [--into <database>] [--replace-live] [--ledger <file>] <dump file>"
+  [[ -n $dump ]] || die "usage: restore.sh [--into <database>] [--replace-live] [--ledger <file>] [--media <file>] <dump file>"
   [[ -s $dump ]] || die "not a readable dump: $dump"
   [[ $into =~ ^[a-z_][a-z0-9_]*$ ]] || die "not a plain database name: $into"
   [[ $into != "$live" || $replace_live == yes ]] ||
@@ -81,6 +95,9 @@ main() {
     die "--replace-live only goes with --into $live (or no --into)"
 
   [[ -z $ledger || -r $ledger ]] || die "cannot read the ledger: $ledger"
+  [[ -z $media || -s $media ]] || die "cannot read the media file: $media"
+  [[ -z $media || $replace_live == yes ]] ||
+    die "--media writes into the live media volume; add --replace-live if you mean it"
   # Checked before anything is dropped: without them nothing can be deleted again.
   [[ -r $config ]] || die "cannot read $config"
   local releases
@@ -105,6 +122,10 @@ main() {
     pg_restore --username tariff --dbname "$into" --no-owner --exit-on-error <"$dump"
   delete_again "$ledger" ||
     die "loaded $into, but the deleted accounts were NOT deleted from it again; do not use it, fix the error and run restore.sh again"
+  if [[ -n $media ]]; then
+    restore_media "$media" ||
+      die "loaded $into, but the media files were NOT restored; fix the error and run restore.sh again"
+  fi
   echo "restore: done; database $into holds the dump"
   if [[ $replace_live == yes ]]; then
     echo "restore: django, front and the worker are stopped; check the data, then deploy or docker start them"

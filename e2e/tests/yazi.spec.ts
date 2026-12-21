@@ -140,3 +140,83 @@ test("a Yönetici writes, publishes, updates, unpublishes and deletes a Yazı", 
 
 	expect(problems).toEqual([]);
 });
+
+// A 1x1 picture.
+const png = Buffer.from(
+	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+	"base64",
+);
+
+test("a Yönetici uploads a cover and an attachment, and they are served safely", async ({
+	page,
+}) => {
+	const problems: string[] = [];
+	page.on("pageerror", (error) => problems.push(error.message));
+	page.on("console", (message) => {
+		// A cover that the CSP refuses shows up here. The refused SVG is a 422.
+		if (message.type() !== "error") return;
+		if (message.text().startsWith("Failed to load resource")) return;
+		problems.push(message.text());
+	});
+	const stamp = Date.now();
+	await logIn(page, `yukleyen-${stamp}@example.com`);
+	await page.goto("/yonetim/yazilar", { waitUntil: "networkidle" });
+	await page.getByLabel("Yeni Yazı'nın başlığı").fill(`Dosyalar ${stamp}`);
+	await page.getByRole("button", { name: "Yazı oluştur" }).click();
+
+	const main = page.getByRole("main");
+	const body = main.getByLabel("Metin");
+	const state = main.getByRole("status");
+	await expect(main.getByLabel("Adres (slug)")).toHaveValue(
+		`dosyalar-${stamp}`,
+	);
+
+	await main
+		.getByLabel("Kapak görseli yükle")
+		.setInputFiles({ name: "kapak.png", mimeType: "image/png", buffer: png });
+	const cover = main.locator('img[src^="/media/"]');
+	await expect(cover).toBeVisible();
+	await expect
+		.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth))
+		.toBe(1);
+
+	await body.fill("Önce");
+	await main.getByLabel("Dosya ekle").setInputFiles({
+		name: "Tebliğ.pdf",
+		mimeType: "application/pdf",
+		buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
+	});
+	await expect(body).toHaveValue(/Önce\n\n\[Tebliğ\]\(\/media\/[0-9a-f]{32}\.pdf\)/);
+
+	// The type comes from the content, not from the name or the header.
+	await main.getByLabel("Dosya ekle").setInputFiles({
+		name: "kapak.png",
+		mimeType: "image/png",
+		buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+	});
+	await expect(main.getByRole("alert")).toContainText("Yalnızca JPEG");
+	await expectAccessible(page);
+
+	await expect(state).toHaveText("Kaydedildi");
+	await page.reload({ waitUntil: "networkidle" });
+	await expect(cover).toBeVisible();
+	await expect(body).toHaveValue(/\.pdf\)/);
+
+	// Anyone can fetch them; the pdf only as a download.
+	const picture = await page.request.get((await cover.getAttribute("src")) ?? "");
+	expect(picture.headers()["content-type"]).toBe("image/png");
+	expect(picture.headers()["x-content-type-options"]).toBe("nosniff");
+	const link = /\((\/media\/[0-9a-f]{32}\.pdf)\)/.exec(await body.inputValue());
+	const pdf = await page.request.get(link?.[1] ?? "");
+	expect(pdf.headers()["content-disposition"]).toMatch(/^attachment;/);
+	expect(pdf.headers()["x-content-type-options"]).toBe("nosniff");
+
+	await main.getByRole("button", { name: "Sil", exact: true }).click();
+	await page
+		.getByRole("alertdialog")
+		.getByRole("button", { name: "Kalıcı olarak sil" })
+		.click();
+	await expect(page).toHaveURL(/\/yonetim\/yazilar\/?$/);
+
+	expect(problems).toEqual([]);
+});

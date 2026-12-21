@@ -209,6 +209,14 @@ first restore rehearsal.
 - Only nightly dumps are uploaded; pre-migration dumps stay on the server.
 - Each dump goes with the deletion ledger of that night,
   `nightly-<UTC time>.ledger.age`, kept and removed like the dumps.
+- And the pictures and attachments uploaded in the panel (the `media` Docker
+  volume, served at `/media/`), as a tar of the whole folder:
+  `nightly-<UTC time>.media.age`. It is kept and removed like the dumps, so the
+  Drive holds the last 30 nights of uploads (at most 29 days old, except the
+  newest). Without this off-site copy the uploads are not backed up at all: the
+  volume is on the same disk. An upload made after the last nightly run is lost
+  with the server. The copy grows with the uploads (10 MB each at most): watch the
+  Drive's free space.
 - The newest 30 copies are kept; older ones are deleted for good, not moved to
   Drive's trash. Copies older than 29 days go too, except the newest one, so a
   deleted account is gone from the Drive copies within about 30 days.
@@ -234,12 +242,14 @@ the old server.
 
 3. If the old server is lost, also download the newest `.ledger.age` it uploaded
    and decrypt it the same way, to `deletions.log`. Without it, accounts deleted
-   since the dump come back.
+   since the dump come back. Do the same with the newest `.media.age`, to
+   `media.tar`: without it the pictures and attachments of the Yazılar are gone
+   (`tar --list --file media.tar` shows what is in it).
 4. Copy `restore.dump` to the server and load it with `restore.sh`, as below (into
    the disposable database unless you are replacing lost data), with
-   `--ledger deletions.log` if you have one. Deploy first: `restore.sh` needs a
-   release.
-5. Delete `key.txt`, and `restore.dump` on both machines.
+   `--ledger deletions.log` if you have one and `--media media.tar` when replacing
+   the live data. Deploy first: `restore.sh` needs a release.
+5. Delete `key.txt`, `restore.dump` and `media.tar` on both machines.
 
 ### Restoring
 
@@ -258,6 +268,11 @@ and leaves them stopped:
 ```sh
 ./scripts/restore.sh --replace-live /path/to/dump
 ```
+
+With `--media /path/to/media.tar` (decrypted, from `backup.sh`) it also unpacks the
+uploaded pictures and attachments into the `media` volume, after the database. It
+only goes with `--replace-live` and only adds files: their names are random and
+never reused. Never remove the volume (`docker compose down --volumes`).
 
 ### Deleted accounts
 
