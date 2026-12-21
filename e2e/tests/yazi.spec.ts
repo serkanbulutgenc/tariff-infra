@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 const composeFile = fileURLToPath(
 	new URL("../../compose.local.yml", import.meta.url),
@@ -58,6 +58,21 @@ async function expectAccessible(page: Page) {
 	expect(violations).toEqual([]);
 }
 
+/**
+ * What the body field holds, whether it is a textarea or the Markdown editor
+ * (CodeMirror keeps the text in its document, not in the page's text).
+ */
+const textOf = (field: Locator) =>
+	field.evaluate((node) => {
+		if (node instanceof HTMLTextAreaElement) return node.value;
+		const view = (
+			node as unknown as {
+				cmView?: { view?: { state: { doc: { toString(): string } } } };
+			}
+		).cmView?.view;
+		return view ? view.state.doc.toString() : (node as HTMLElement).innerText;
+	});
+
 test("a Yönetici writes, publishes, updates, unpublishes and deletes a Yazı", async ({
 	page,
 }) => {
@@ -96,7 +111,7 @@ test("a Yönetici writes, publishes, updates, unpublishes and deletes a Yazı", 
 	await expect(main.getByRole("listitem")).toContainText("0101.21.00.00.00");
 	await expect(state).toHaveText("Kaydedildi");
 	await page.reload({ waitUntil: "networkidle" });
-	await expect(body).toHaveValue("İlk metin");
+	await expect.poll(() => textOf(body)).toBe("İlk metin");
 	await expect(main.getByRole("listitem")).toContainText("0101.21.00.00.00");
 	await expectAccessible(page);
 
@@ -110,7 +125,7 @@ test("a Yönetici writes, publishes, updates, unpublishes and deletes a Yazı", 
 	await body.fill("İkinci metin");
 	await expect(state).toHaveText("Kaydedildi");
 	await page.reload({ waitUntil: "networkidle" });
-	await expect(body).toHaveValue("İkinci metin");
+	await expect.poll(() => textOf(body)).toBe("İkinci metin");
 	await expect(pending).toBeVisible();
 	await update.click();
 	await expect(pending).toHaveCount(0);
@@ -126,13 +141,13 @@ test("a Yönetici writes, publishes, updates, unpublishes and deletes a Yazı", 
 	await expect(row).toContainText("Yayında değil");
 	await expectAccessible(page);
 	await row.getByRole("link", { name: title }).click();
-	await expect(body).toHaveValue("Üçüncü metin");
+	await expect.poll(() => textOf(body)).toBe("Üçüncü metin");
 
 	const dialog = page.getByRole("alertdialog");
 	await main.getByRole("button", { name: "Sil", exact: true }).click();
 	await expectAccessible(page);
 	await dialog.getByRole("button", { name: "Vazgeç" }).click();
-	await expect(body).toHaveValue("Üçüncü metin");
+	await expect.poll(() => textOf(body)).toBe("Üçüncü metin");
 	await main.getByRole("button", { name: "Sil", exact: true }).click();
 	await dialog.getByRole("button", { name: "Kalıcı olarak sil" }).click();
 	await expect(page).toHaveURL(/\/yonetim\/yazilar\/?$/);
@@ -186,7 +201,7 @@ test("a Yönetici uploads a cover and an attachment, and they are served safely"
 		mimeType: "application/pdf",
 		buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
 	});
-	await expect(body).toHaveValue(/Önce\n\n\[Tebliğ\]\(\/media\/[0-9a-f]{32}\.pdf\)/);
+	await expect.poll(() => textOf(body)).toMatch(/Önce\n{2,}\[Tebliğ\]\(\/media\/[0-9a-f]{32}\.pdf\)/);
 
 	// The type comes from the content, not from the name or the header.
 	await main.getByLabel("Dosya ekle").setInputFiles({
@@ -200,13 +215,13 @@ test("a Yönetici uploads a cover and an attachment, and they are served safely"
 	await expect(state).toHaveText("Kaydedildi");
 	await page.reload({ waitUntil: "networkidle" });
 	await expect(cover).toBeVisible();
-	await expect(body).toHaveValue(/\.pdf\)/);
+	await expect.poll(() => textOf(body)).toMatch(/\.pdf\)/);
 
 	// Anyone can fetch them; the pdf only as a download.
 	const picture = await page.request.get((await cover.getAttribute("src")) ?? "");
 	expect(picture.headers()["content-type"]).toBe("image/png");
 	expect(picture.headers()["x-content-type-options"]).toBe("nosniff");
-	const link = /\((\/media\/[0-9a-f]{32}\.pdf)\)/.exec(await body.inputValue());
+	const link = /\((\/media\/[0-9a-f]{32}\.pdf)\)/.exec(await textOf(body));
 	const pdf = await page.request.get(link?.[1] ?? "");
 	expect(pdf.headers()["content-disposition"]).toMatch(/^attachment;/);
 	expect(pdf.headers()["x-content-type-options"]).toBe("nosniff");
