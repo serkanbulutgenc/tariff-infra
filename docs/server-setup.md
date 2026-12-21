@@ -362,6 +362,34 @@ not backed up. To rebuild a lost index, or to give one to an edition published
 before search existed, run `publish_edition` for the current year again. Going
 back to an earlier year is the same command with that year.
 
+### From the panel
+
+With `ADMIN_PANEL_ENABLED` on, a Yönetici does the same in Yönetim → Tarife
+işlemleri (ADR 0002), without SSH: upload the files, try (a dry run: nothing is
+written), read the report, import into the draft. Importing is offered only after
+a successful try of the same upload, kind and year; tree first, then rates.
+Publishing is not there yet. The commands above keep working and run the same
+code.
+
+- The files are on the `tariff-sources` volume (`/app/sources` in `tariff-django`
+  and `tariff-worker`). Nothing serves it, and nothing reads a file back. The
+  last 5 uploads are kept; delete them in the panel when done. The volume is not
+  backed up: the yearly files are yours.
+- Per file at most 16 MB (tree), 10 MB (rates), 1 MB (groups); Caddy cuts a
+  request at 32 MB. The 2026 files are 4.1 MB and 3.9 MB, and the worker (512 MB)
+  needs about 150 MB over idle to read the rates, so raise the rates limit only
+  together with the worker's.
+- Before a real import the worker takes `pg_dump --format custom` into
+  `/app/sources/dumps` (the last 5 are kept) and writes nothing if that fails.
+  To go back: `docker cp tariff-tariff-worker-1:/app/sources/dumps/<file>
+  ~/restore.dump`, then `scripts/restore.sh` as under Restoring. The nightly and
+  pre-migration dumps are the ones that are backed up.
+- One tariff job at a time. A job that was queued when Redis restarted shows
+  "Sırada" until it is cancelled in the panel, or for 35 minutes. A deploy kills a
+  running job after 10 seconds, and it shows as failed: do not deploy during an
+  import. Real runs take seconds to a minute; the task's limits are 10 and 12
+  minutes.
+
 ## Rehearsing a deploy
 
 On a development machine, after committing:

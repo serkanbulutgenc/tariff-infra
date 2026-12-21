@@ -1,4 +1,12 @@
 :80 {
+	# The tariff files of the panel: 16 + 10 + 1 MB at most, and some framing.
+	@upload path /api/v1/yonetim/tarife/yuklemeler /api/v1/yonetim/tarife/yuklemeler/
+	handle @upload {
+		request_body {
+			max_size 32MB
+		}
+		reverse_proxy django:5000
+	}
 	# /static/ is the admin's styling, served by django through whitenoise;
 	# /media/ is what the panel uploaded, served by django.
 	@django path /api /api/* /admin /admin/* /static/* /media/*

@@ -84,6 +84,7 @@ services:
       - ${TARIFF_BACK_DIR:-../tariff-back}/tests/fixtures/synthetic:/data:ro
       - deletion-ledger:/app/ledger
       - media:/app/tariff_code/media
+      - tariff-sources:/app/sources
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -116,6 +117,7 @@ services:
     volumes:
       - deletion-ledger:/app/ledger
       - media:/app/tariff_code/media
+      - tariff-sources:/app/sources
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -167,3 +169,4 @@ services:
 volumes:
   deletion-ledger:
   media:
+  tariff-sources:
