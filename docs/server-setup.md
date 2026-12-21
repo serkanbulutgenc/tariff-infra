@@ -331,6 +331,40 @@ sent; the reason is in `cleanup-accounts.log`. An account whose warning was not
 sent is not deleted, and is tried again the next night. An address that the mail
 server always refuses keeps the check red until someone looks at it.
 
+## Resmî Gazete suggestions
+
+`scripts/fetch-gazette-drafts.sh` runs `manage.py fetch_gazette_drafts` in the
+django container once a day. It reads the index of today's Resmî Gazete issue and
+of the two days before (so a missed run is made up for), the duplicate
+(mükerrer) issues included, and for each entry whose title has one of the words
+gümrük, ithalat, ilave gümrük vergisi, tarife, damping, korunma önlemi (any
+Turkish capitals) it opens an unpublished Yazı with the title, the date and the
+link. The Yönetici finds them under "Resmî Gazete önerileri" in `/yonetim/yazilar`
+and writes the body.
+
+- A link is opened once. A suggestion that was deleted stays deleted.
+- It is polite: one page per issue, 3 seconds apart, and the script does not run
+  twice within 20 hours whatever cron says (`--force` for a run by hand).
+- If a page no longer looks like an index, the command fails and there is no ping;
+  the reason is in `fetch-gazette-drafts.log`. A day without a page (not
+  published yet) is no failure, but if no page at all is found it fails.
+- While `ADMIN_PANEL_ENABLED` is off it fetches nothing and succeeds, so the check
+  still says that cron runs.
+
+Set it up once, after the release with `fetch_gazette_drafts` is deployed:
+
+1. In <https://healthchecks.io>, add a check of its own: period 1 day, grace
+   2 hours, alerting your e-mail.
+2. Put its ping URL in `~/tariff/server.env` as `GAZETTE_PING_URL`.
+3. Add the line to the deploy user's crontab (`crontab -e`):
+
+   ```cron
+   37 6 * * * /home/<user>/tariff-infra/scripts/fetch-gazette-drafts.sh >>/home/<user>/tariff/fetch-gazette-drafts.log 2>&1
+   ```
+
+4. Run it once by hand with the same full path (add `--force` if it already ran
+   today), and see the check turn green.
+
 ## Loading tariff data
 
 `scripts/golive-setup.sh` walks through all of this from your laptop, for the
