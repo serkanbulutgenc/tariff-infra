@@ -145,7 +145,10 @@ test("robots.txt leads to a sitemap of every tariff page", async ({
 		`Sitemap: ${baseURL}/sitemap.xml\n`,
 	);
 
-	const files = await locations(request, "/sitemap.xml");
+	// The Yazılar' file is there while they are switched on; it is tested apart.
+	const files = (await locations(request, "/sitemap.xml")).filter(
+		(file) => !file.endsWith("/yazilar.xml"),
+	);
 	expect(files).toEqual([
 		`${baseURL}/sitemaps/pages.xml`,
 		`${baseURL}/sitemaps/nodes-1.xml`,
