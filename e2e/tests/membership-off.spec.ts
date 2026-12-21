@@ -48,6 +48,22 @@ test.beforeAll(async ({ request }) => {
 		.poll(async () => (await request.get("/api/health/")).status())
 		.toBe(200);
 	await expect.poll(async () => (await request.get("/")).status()).toBe(200);
+	// The proxy pools connections to the old Django. A GET gets past a dead one,
+	// but a POST is never retried and comes back "aborted": so wait until a POST
+	// has been answered as well, before the tests send theirs.
+	await expect
+		.poll(
+			async () => {
+				try {
+					return (await request.post("/api/auth/app/v1/auth/login", { data: {} }))
+						.status();
+				} catch {
+					return 0;
+				}
+			},
+			{ intervals: [500, 1000, 2000] },
+		)
+		.toBe(404);
 });
 
 test.afterAll(() => {
