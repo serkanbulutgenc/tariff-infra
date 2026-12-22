@@ -141,6 +141,10 @@ test("change the password, then the e-mail, then reset a forgotten one", async (
 		await expect(account(two.page)).toContainText(email);
 		const mine = (await token(one.page)) as string;
 		const other = (await token(two.page)) as string;
+		// The profile's forms are one tab each; Parola is the one shown first.
+		const openEmailTab = () =>
+			main.getByRole("tab", { name: "E-posta", exact: true }).click();
+		await openEmailTab();
 		const form = main.getByRole("region", { name: "E-posta değiştirme" });
 		const login = (address: string) =>
 			request.post("/api/auth/app/v1/auth/login", {
@@ -159,6 +163,8 @@ test("change the password, then the e-mail, then reset a forgotten one", async (
 		expect((await login(email)).status()).toBe(200);
 		// A reload comes back to the code.
 		await one.page.reload({ waitUntil: "networkidle" });
+		// The first tab is shown again after a reload.
+		await openEmailTab();
 		const notice = await mailFrom(request, email, async () => {
 			await form.getByLabel("Doğrulama kodu").fill(codeIn(codeMail));
 			await form.getByRole("button", { name: "Doğrula" }).click();
