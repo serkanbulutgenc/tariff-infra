@@ -9,6 +9,10 @@ services:
       POSTGRES_DB: tariff
       POSTGRES_USER: tariff
       POSTGRES_PASSWORD: local-only
+    volumes:
+      # Named, so that the data outlives a recreated container. The image keeps
+      # its data under /var/lib/postgresql (the version's own folder inside).
+      - postgres-data:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U tariff -d tariff']
       interval: 2s
@@ -21,6 +25,9 @@ services:
       discovery.type: single-node
       xpack.security.enabled: 'false'
       ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      # Named, so that the search index outlives a recreated container.
+      - elasticsearch-data:/usr/share/elasticsearch/data
     healthcheck:
       test: ['CMD-SHELL', 'curl -fs "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"']
       interval: 10s
@@ -169,6 +176,8 @@ services:
         condition: service_healthy
 
 volumes:
+  postgres-data:
+  elasticsearch-data:
   deletion-ledger:
   media:
   tariff-sources:
