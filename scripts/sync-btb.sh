@@ -18,7 +18,8 @@
 # other than --force are the command's own; the command is not told --force.
 #
 # There is no ping when the command fails, including when a page is not
-# recognised any more: silence is the alarm. The command does not depend on
+# recognised any more and when the walk was not believed (under half the rows of
+# the last complete one; the command exits non-zero): silence is the alarm. The command does not depend on
 # BTB_ENABLED: the data is loaded before the switch is turned on.
 set -o errexit -o nounset -o pipefail
 

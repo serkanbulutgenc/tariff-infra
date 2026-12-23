@@ -396,10 +396,12 @@ before the switch is turned on.
   any more, robots.txt that forbids it, a network error). Then there is no ping;
   the reason is in `sync-btb.log` (the command prints only the kind of error) and
   in Sentry.
-- A run that ends **incomplete** is not a failure: it exits 0 and pings, but it
-  hides nothing and counts no missed walk. That is the case for `--max-pages`, and
-  for a walk with under half the rows of the last complete one (Sentry gets a
-  warning for that). Look at the `SyncRun` rows (below) when in doubt.
+- A run that ends **incomplete** on purpose is not a failure: `--max-pages` exits 0,
+  hides nothing and counts no missed walk. A walk with under half the rows of the
+  last complete one (an unreasonable walk) is also written as incomplete and hides
+  nothing, but it counts as a **failure**: the command exits non-zero, there is no
+  ping, and Sentry gets a warning. Look at the `SyncRun` rows (below) when in
+  doubt.
 - Options for a run by hand: `--dry-run` reads and reports and writes nothing (not
   even a `SyncRun`), and `--max-pages N` reads only the first N list pages.
   Options go through the script (`./scripts/sync-btb.sh --max-pages 3`); a run
@@ -422,10 +424,14 @@ nothing is hidden).
 
 **How to tell it is working.** Cron's silence is the alarm: the ping check goes
 late when the command fails or does not run. Failures also reach Sentry, as does
-a warning when there has been no complete walk for more than 3 days. Every run
-leaves a `SyncRun` row (`manage.py shell` in the django container; the model is `apps.btb.models.SyncRun`): its outcome (ok,
-incomplete or failed), whether it was complete, the counts and, for a failure, the
-kind of error.
+a warning when there has been no complete walk for more than 3 days (or, when
+there has never been one, when the oldest `SyncRun` is more than 3 days old, so a
+sync that fails every time is not silent until its first success). Every run
+leaves a `SyncRun` row, which you read in Django Admin (`/admin/`, **Btb › Sync
+runs**; read only, newest first): its outcome (ok, incomplete or failed), whether it
+was complete, the counts and, on the detail page, the kind of error. That answers
+"was there a complete walk?" without a shell. As a fallback, `manage.py shell` in
+the django container reaches the same rows (`apps.btb.models.SyncRun`).
 
 Set it up once, after the release with `sync_btb` is deployed and the first fill
 is done:

@@ -100,6 +100,16 @@ FAKE_DOCKER=1 run "BTB_PING_URL=$url"
 check "a failed command is not pinged" not_pinged
 check "a failed command fails the script" test "$status" -ne 0
 check "a failed command leaves no stamp" test ! -e "$work/stamp"
+check "a failed command says so" grep -q 'sync_btb failed; not pinging' "$work/out"
+
+# The command exits non-zero for a walk that was not believed (too few rows);
+# the script treats it like any failure: no ping, the old stamp stays, so the
+# next cron run tries again.
+touch -d '21 hours ago' "$work/stamp"
+FAKE_DOCKER=1 run "BTB_PING_URL=$url"
+check "an unbelievable walk does not ping" not_pinged
+check "an unbelievable walk fails the script" test "$status" -ne 0
+check "an unbelievable walk leaves the old stamp as it was" test "$(stat -c %Y "$work/stamp")" -lt "$(($(date +%s) - 72000))"
 
 rm -f "$work/stamp"
 run "SITE_HOSTS=example.invalid"
