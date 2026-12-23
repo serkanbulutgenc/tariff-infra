@@ -5,10 +5,15 @@ name: tariff-local
 services:
   postgres:
     image: postgres:18
+    mem_limit: 512m
     environment:
       POSTGRES_DB: tariff
       POSTGRES_USER: tariff
       POSTGRES_PASSWORD: local-only
+    volumes:
+      # Named, so that the data outlives a recreated container. The image keeps
+      # its data under /var/lib/postgresql (the version's own folder inside).
+      - postgres-data:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U tariff -d tariff']
       interval: 2s
@@ -17,10 +22,15 @@ services:
 
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    # 512m heap + off-heap/metaspace headroom; keeps ES from taking the whole host.
+    mem_limit: 1g
     environment:
       discovery.type: single-node
       xpack.security.enabled: 'false'
       ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      # Named, so that the search index outlives a recreated container.
+      - elasticsearch-data:/usr/share/elasticsearch/data
     healthcheck:
       test: ['CMD-SHELL', 'curl -fs "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"']
       interval: 10s
@@ -40,11 +50,13 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.21
+    mem_limit: 128m
     ports:
       - '127.0.0.1:${MAIL_PORT:-8025}:8025'
 
   migrate:
     image: &back-image ${BACK_IMAGE:-ghcr.io/serkanbulutgenc/tariff-back:main}
+    mem_limit: 512m
     environment: &back-environment
       DJANGO_SETTINGS_MODULE: config.settings.production
       DJANGO_SECRET_KEY: local-only-not-a-secret
@@ -78,6 +90,7 @@ services:
 
   django:
     image: *back-image
+    mem_limit: 768m
     environment: *back-environment
     command: /start
     volumes:
@@ -134,6 +147,7 @@ services:
 
   front:
     image: ${FRONT_IMAGE:-ghcr.io/serkanbulutgenc/tariff-front:main}
+    mem_limit: 256m
     environment:
       API_INTERNAL_URL: http://django:5000
       # The public origin in canonical and sitemap URLs. Production lists bare
@@ -158,6 +172,7 @@ services:
   # Stands in for the server's Caddy: one origin for the API and the pages.
   proxy:
     image: caddy:2
+    mem_limit: 128m
     ports:
       - '127.0.0.1:${PROXY_PORT:-8080}:80'
     volumes:
@@ -169,6 +184,8 @@ services:
         condition: service_healthy
 
 volumes:
+  postgres-data:
+  elasticsearch-data:
   deletion-ledger:
   media:
   tariff-sources:
