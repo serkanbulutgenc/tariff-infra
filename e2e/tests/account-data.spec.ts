@@ -69,9 +69,13 @@ test("a Üye downloads their data, then deletes the Hesap", async ({
 	await chooseFromAccountMenu(page, "Hesap");
 	const data = main.getByRole("region", { name: "Verilerim" });
 	const removal = main.getByRole("region", { name: "Hesabı silme" });
+	// The profile's forms are one tab each.
+	const openTab = (name: string) => main.getByRole("tab", { name }).click();
+	await openTab("Hesabı sil");
 	await expect(removal).toContainText("geri alınamaz");
 	await expectAccessible(page);
 
+	await openTab("Verilerim");
 	await data.getByLabel("Mevcut parola").fill("yanlis-parola-123");
 	await data.getByRole("button", { name: "Verilerimi indir" }).click();
 	await expect(data.getByRole("alert")).toHaveText("Parola hatalı.");
@@ -89,6 +93,7 @@ test("a Üye downloads their data, then deletes the Hesap", async ({
 	).toEqual([gtip]);
 
 	const open = (await token()) as string;
+	await openTab("Hesabı sil");
 	await removal.getByLabel("Mevcut parola").fill(password);
 	await removal.getByRole("button", { name: "Hesabımı sil" }).click();
 	await expect(main).toContainText("Hesabınız silindi.");
