@@ -1,3 +1,6 @@
 node_modules/
 test-results/
 playwright-report/
+
+# Answers of scripts/btb-golive-setup.sh
+btb-golive-notes.txt
