@@ -77,6 +77,7 @@ services:
       MEMBERSHIP_ENABLED: &membership ${MEMBERSHIP_ENABLED:-True}
       ADMIN_PANEL_ENABLED: &panel ${ADMIN_PANEL_ENABLED:-True}
       YAZI_ENABLED: &yazi ${YAZI_ENABLED:-True}
+      BTB_ENABLED: &btb ${BTB_ENABLED:-True}
       # Mail is caught: http://localhost:8025. Nothing leaves this machine.
       EMAIL_HOST: mailpit
       EMAIL_PORT: '1025'
@@ -156,6 +157,7 @@ services:
       MEMBERSHIP_ENABLED: *membership
       ADMIN_PANEL_ENABLED: *panel
       YAZI_ENABLED: *yazi
+      BTB_ENABLED: *btb
     healthcheck:
       # Any answer counts (this path is a 404): pages fail until data is
       # published, and the import waits for this check.
