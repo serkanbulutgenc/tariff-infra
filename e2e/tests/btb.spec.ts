@@ -153,6 +153,8 @@ test("#btb opens the tab, and #hesap still opens the calculation", async ({
 	await expect(tab(page, "BTB (3)")).toHaveAttribute("aria-selected", "true");
 	await expect(panel(page)).toBeVisible();
 
+	// A fresh load: a hash change on the same page does not remount the tabs.
+	await page.goto("about:blank");
 	await page.goto(`/tarife/${horse}#hesap`, { waitUntil: "networkidle" });
 	await expect(tab(page, "Vergi hesabı")).toHaveAttribute(
 		"aria-selected",
