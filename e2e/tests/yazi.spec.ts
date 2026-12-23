@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expectSignedInAs } from "./helpers/account";
 
 const composeFile = fileURLToPath(
 	new URL("../../compose.local.yml", import.meta.url),
@@ -46,9 +47,7 @@ async function logIn(page: Page, email: string) {
 	await main.getByRole("button", { name: "Giriş yap" }).click();
 	await main.getByLabel("Doğrulama kodu").fill(code);
 	await main.getByRole("button", { name: "Doğrula" }).click();
-	await expect(page.getByRole("navigation", { name: "Hesap" })).toContainText(
-		email,
-	);
+	await expectSignedInAs(page, email);
 }
 
 async function expectAccessible(page: Page) {

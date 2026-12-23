@@ -16,7 +16,7 @@ test("every page's footer carries the API's disclaimer", async ({
 
 test("the footer leads to the Hakkında page", async ({ page, baseURL }) => {
 	await page.goto("/", { waitUntil: "networkidle" });
-	await page.getByRole("link", { name: "Hakkında" }).click();
+	await page.getByRole("contentinfo").getByRole("link", { name: "Hakkında" }).click();
 
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hakkında");
 	await expect(

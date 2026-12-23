@@ -8,6 +8,7 @@ import {
 	type Page,
 	test,
 } from "@playwright/test";
+import { chooseFromAccountMenu, expectSignedInAs, header } from "./helpers/account";
 
 const mail = `http://localhost:${process.env.MAIL_PORT ?? 8025}/api/v1`;
 const password = "uzun-ve-ozgun-parola-42";
@@ -82,7 +83,7 @@ test("a visitor is invited; a Üye keeps Favoriler", async ({
 		problems.push(message.text());
 	});
 	const email = `favori-${Date.now()}@example.com`;
-	const account = page.getByRole("navigation", { name: "Hesap" });
+	const account = header(page);
 	const main = page.getByRole("main");
 	const add = main.getByRole("button", { name: "Favorilere ekle" });
 	const added = main.getByRole("button", { name: "Favorilerde" });
@@ -97,7 +98,7 @@ test("a visitor is invited; a Üye keeps Favoriler", async ({
 	await main.getByRole("button", { name: "Kayıt ol" }).click();
 	await main.getByLabel("Doğrulama kodu").fill(await codeFor(request, email));
 	await main.getByRole("button", { name: "Doğrula" }).click();
-	await expect(account).toContainText(email);
+	await expectSignedInAs(page, email);
 
 	// A GTİP and another Kodlu Düğüm.
 	for (const code of ["0101", gtip]) {
@@ -140,7 +141,7 @@ test("a visitor is invited; a Üye keeps Favoriler", async ({
 
 	await account.getByRole("link", { name: "Favoriler" }).click();
 	await expect(main).toContainText("Henüz Favoriniz yok.");
-	await account.getByRole("button", { name: "Çıkış yap" }).click();
+	await chooseFromAccountMenu(page, "Çıkış yap");
 	await expect(main).toContainText("Favori kaydetmek için hesap gerekir.");
 
 	expect(problems).toEqual([]);

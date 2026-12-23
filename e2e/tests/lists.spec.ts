@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { chooseFromAccountMenu, expectSignedInAs, header } from "./helpers/account";
 
 const password = "uzun-ve-ozgun-parola-42";
 const composeFile = fileURLToPath(
@@ -82,7 +83,7 @@ test("a visitor is invited; a Üye keeps Listeler", async ({
 	const otherEmail = `liste-baska-${stamp}@example.com`;
 	makeMember(email);
 	makeMember(otherEmail);
-	const account = page.getByRole("navigation", { name: "Hesap" });
+	const account = header(page);
 	const main = page.getByRole("main");
 
 	await page.goto("/listeler", { waitUntil: "networkidle" });
@@ -92,9 +93,9 @@ test("a visitor is invited; a Üye keeps Listeler", async ({
 	await main.getByLabel("E-posta").fill(email);
 	await main.getByLabel("Parola").fill(password);
 	await main.getByRole("button", { name: "Giriş yap" }).click();
-	await expect(account).toContainText(email);
+	await expectSignedInAs(page, email);
 
-	await account.getByRole("link", { name: "Listeler" }).click();
+	await chooseFromAccountMenu(page, "Listeler");
 	await expect(main).toContainText("Henüz Listeniz yok.");
 	for (const name of ["Numune", "İthalat"]) {
 		await main.getByLabel("Yeni Liste adı").fill(name);
@@ -111,7 +112,7 @@ test("a visitor is invited; a Üye keeps Listeler", async ({
 	await expectAccessible(page);
 
 	keepVanishedCode(email);
-	await account.getByRole("link", { name: "Listeler" }).click();
+	await chooseFromAccountMenu(page, "Listeler");
 	await expect(main).toContainText("1 kayıtlı kodunuz yeni cetvelde yok");
 	await main.getByRole("link", { name: "İthalat" }).click();
 	const rows = main
@@ -168,7 +169,7 @@ test("a visitor is invited; a Üye keeps Listeler", async ({
 	await expect(main.getByRole("link", { name: "Numune" })).toBeVisible();
 	await expect(main.getByRole("link", { name: "İhracat" })).toHaveCount(0);
 
-	await account.getByRole("button", { name: "Çıkış yap" }).click();
+	await chooseFromAccountMenu(page, "Çıkış yap");
 	await expect(main).toContainText("Liste oluşturmak için hesap gerekir.");
 
 	expect(problems).toEqual([]);

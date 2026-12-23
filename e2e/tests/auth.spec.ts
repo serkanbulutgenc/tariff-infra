@@ -5,6 +5,7 @@ import {
 	type Page,
 	test,
 } from "@playwright/test";
+import { chooseFromAccountMenu, expectSignedInAs, header } from "./helpers/account";
 
 const mail = `http://localhost:${process.env.MAIL_PORT ?? 8025}/api/v1`;
 const password = "uzun-ve-ozgun-parola-42";
@@ -52,7 +53,7 @@ async function expectAccessible(page: Page) {
 test("sign-up, code, logout and login", async ({ page, request }) => {
 	const problems = watch(page);
 	const email = `uye-${Date.now()}@example.com`;
-	const account = page.getByRole("navigation", { name: "Hesap" });
+	const account = header(page);
 	const main = page.getByRole("main");
 
 	await page.goto("/", { waitUntil: "networkidle" });
@@ -75,13 +76,13 @@ test("sign-up, code, logout and login", async ({ page, request }) => {
 	await main.getByLabel("Doğrulama kodu").fill(code);
 	await main.getByRole("button", { name: "Doğrula" }).click();
 
-	await expect(account).toContainText(email);
+	await expectSignedInAs(page, email);
 	const first = await token(page);
 	expect(first).toBeTruthy();
 	await page.reload({ waitUntil: "networkidle" });
-	await expect(account).toContainText(email);
+	await expectSignedInAs(page, email);
 
-	await account.getByRole("button", { name: "Çıkış yap" }).click();
+	await chooseFromAccountMenu(page, "Çıkış yap");
 	await expect(account.getByRole("link", { name: "Giriş yap" })).toBeVisible();
 	expect(await token(page)).toBeNull();
 	// The server forgot the Oturum, not only the browser.
@@ -97,8 +98,8 @@ test("sign-up, code, logout and login", async ({ page, request }) => {
 	await expect(main.getByRole("alert")).toHaveText("E-posta veya parola hatalı.");
 	await main.getByLabel("Parola").fill(password);
 	await main.getByRole("button", { name: "Giriş yap" }).click();
-	await expect(account).toContainText(email);
-	await account.getByRole("button", { name: "Çıkış yap" }).click();
+	await expectSignedInAs(page, email);
+	await chooseFromAccountMenu(page, "Çıkış yap");
 	await expect(account.getByRole("link", { name: "Kayıt ol" })).toBeVisible();
 
 	expect(problems).toEqual([]);

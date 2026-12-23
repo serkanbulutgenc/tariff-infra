@@ -39,6 +39,8 @@ async function expectTheResult(page: Page) {
 
 test("a visitor calculates and shares the link", async ({ page, context }) => {
 	await page.goto("/tarife/010121000000", { waitUntil: "networkidle" });
+	// The calculation is its own tab; a shared link opens it by itself.
+	await page.getByRole("tab", { name: "Vergi hesabı" }).click();
 	await expect(result(page)).toHaveCount(0);
 	await expect(page.getByLabel("Menşe Grubu")).toHaveValue("DU");
 	await expect(page.getByLabel("KDV oranı")).toHaveValue("20");

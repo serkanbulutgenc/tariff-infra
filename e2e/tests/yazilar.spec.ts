@@ -192,15 +192,19 @@ test("the sitemap holds the published Yazılar", async ({ request, baseURL }) =>
 	expect(xml).toContain(`<loc>${baseURL}/yazilar/${slug("canli")}</loc>`);
 });
 
-test("the home page shows the latest three", async ({ page }) => {
+test("the home page shows the latest Yazılar, newest first", async ({
+	page,
+}) => {
 	await page.goto("/", { waitUntil: "networkidle" });
 	const latest = page.getByRole("region", { name: "Son Yazılar" });
-	await expect(latest.getByRole("link")).toHaveCount(4);
-	await expect(latest.getByRole("link").nth(0)).toHaveText(title("degisen") ?? "");
-	await expect(latest.getByRole("link").nth(1)).toHaveText(title("guncel") ?? "");
-	await expect(latest.getByRole("link").nth(2)).toHaveText(title("canli") ?? "");
-	await expect(latest.getByRole("link", { name: "Tüm Yazılar" })).toBeVisible();
-	await expect(latest).not.toContainText(title("eski") ?? "");
+	// Up to six; all four published ones, after the way to every Yazı.
+	const links = latest.getByRole("link");
+	await expect(links).toHaveCount(5);
+	await expect(links.nth(0)).toHaveText("Tüm Yazılar");
+	await expect(links.nth(1)).toHaveText(title("degisen") ?? "");
+	await expect(links.nth(2)).toHaveText(title("guncel") ?? "");
+	await expect(links.nth(3)).toHaveText(title("canli") ?? "");
+	await expect(links.nth(4)).toHaveText(title("eski") ?? "");
 	await expectAccessible(page);
 });
 
