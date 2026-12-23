@@ -90,6 +90,9 @@ services:
       ADMIN_PANEL_ENABLED: &panel ${ADMIN_PANEL_ENABLED:-False}
       # The public Yazı pages, /yazilar. Off until they go live.
       YAZI_ENABLED: &yazi ${YAZI_ENABLED:-False}
+      # The BTB tab on the Kod pages and its API. Off until it goes live; the sync
+      # (scripts/sync-btb.sh) runs whatever this says.
+      BTB_ENABLED: &btb ${BTB_ENABLED:-False}
       # Outgoing mail (scripts/email-setup.sh). Unset, nothing can be sent but the
       # stack still starts. The sender's name comes from the code.
       EMAIL_HOST: ${EMAIL_HOST:-}
@@ -186,6 +189,7 @@ services:
       MEMBERSHIP_ENABLED: *membership
       ADMIN_PANEL_ENABLED: *panel
       YAZI_ENABLED: *yazi
+      BTB_ENABLED: *btb
     networks:
       default:
       caddy-net:
