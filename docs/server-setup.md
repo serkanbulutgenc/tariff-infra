@@ -408,8 +408,11 @@ before the switch is turned on.
   with options leaves no stamp and does not ping, so it neither holds back
   tonight's run nor stands for it.
 
-**First fill.** Do it by hand, and carefully, before the nightly line is added,
-and with `BTB_ENABLED` still off. Try a few pages first and look at the numbers
+**First fill.** `./scripts/btb-golive-setup.sh` walks through this and the rest
+of the go-live (tariff-infra#144) from your own machine: it says what to run on
+the server, records the numbers, and can post them to the issue. The steps
+below are what it covers. Do it by hand, and carefully, before the nightly line
+is added, and with `BTB_ENABLED` still off. Try a few pages first and look at the numbers
 and at Sentry, then increase:
 
 ```sh
