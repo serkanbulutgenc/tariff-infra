@@ -11,7 +11,11 @@ import {
 	type Page,
 	test,
 } from "@playwright/test";
-import { chooseFromAccountMenu, expectSignedInAs } from "./helpers/account";
+import {
+	chooseFromAccountMenu,
+	expectSignedInAs,
+	header,
+} from "./helpers/account";
 
 const mail = `http://localhost:${process.env.MAIL_PORT ?? 8025}/api/v1`;
 const first = "uzun-ve-ozgun-parola-42";
