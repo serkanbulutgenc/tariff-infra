@@ -405,8 +405,11 @@ if confirm "Post this as a comment on #144 now (needs gh logged in)?"; then
 - Sekme elle denendi: ${TAB_CHECK:-yapılmadı}
 NOTE
 )
-  gh issue comment 144 --repo serkanbulutgenc/tariff-infra --body "$body" >/dev/null 2>&1 \
-    && say "posted." || warn "could not post; paste it by hand."
+  if gh issue comment 144 --repo serkanbulutgenc/tariff-infra --body "$body" >/dev/null 2>&1; then
+    say "posted."
+  else
+    warn "could not post; paste it by hand."
+  fi
 fi
 
 finish
