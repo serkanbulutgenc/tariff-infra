@@ -30,7 +30,7 @@ test("a visitor browses from the home page to a GTİP", async ({ page }) => {
 	}
 
 	await expect(page).toHaveURL(/\/tarife\/010129100000$/);
-	await expect(page.getByText("Tam tanım:")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Tam tanım" })).toBeVisible();
 	await expect(page.locator("body")).toHaveAttribute(
 		"data-same-document",
 		"yes",

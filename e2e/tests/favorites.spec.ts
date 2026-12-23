@@ -113,7 +113,7 @@ test("a visitor is invited; a Üye keeps Favoriler", async ({
 	await expectAccessible(page);
 
 	keepVanishedCode(email);
-	await account.getByRole("link", { name: "Favoriler" }).click();
+	await chooseFromAccountMenu(page, "Favoriler");
 	const rows = main
 		.getByRole("list", { name: "Favoriler" })
 		.getByRole("listitem");
@@ -139,7 +139,7 @@ test("a visitor is invited; a Üye keeps Favoriler", async ({
 	await added.click();
 	await expect(add).toHaveAttribute("aria-pressed", "false");
 
-	await account.getByRole("link", { name: "Favoriler" }).click();
+	await chooseFromAccountMenu(page, "Favoriler");
 	await expect(main).toContainText("Henüz Favoriniz yok.");
 	await chooseFromAccountMenu(page, "Çıkış yap");
 	await expect(main).toContainText("Favori kaydetmek için hesap gerekir.");

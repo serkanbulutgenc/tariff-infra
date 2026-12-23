@@ -171,7 +171,7 @@ test("saved Kods stay when the next year's edition lacks them", async ({
 	await main.getByRole("button", { name: "Giriş yap" }).click();
 	await expectSignedInAs(page, email);
 
-	await account.getByRole("link", { name: "Favoriler" }).click();
+	await chooseFromAccountMenu(page, "Favoriler");
 	await expectPage("Favoriler", 0);
 
 	await chooseFromAccountMenu(page, "Listeler");
@@ -181,7 +181,7 @@ test("saved Kods stay when the next year's edition lacks them", async ({
 
 	// The vanished Kod is the Hesap's own visit: merging the browser's list at
 	// login passes over a Kod the current edition lacks.
-	await account.getByRole("link", { name: "Son Ziyaretler" }).click();
+	await chooseFromAccountMenu(page, "Son Ziyaretler");
 	await expectPage("Son Ziyaretler", 1);
 
 	expect(problems).toEqual([]);

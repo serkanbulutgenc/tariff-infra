@@ -66,7 +66,7 @@ test("a Üye downloads their data, then deletes the Hesap", async ({
 	await main.getByLabel("E-posta").fill(email);
 	await main.getByLabel("Parola", { exact: true }).fill(password);
 	await main.getByRole("button", { name: "Giriş yap" }).click();
-	await chooseFromAccountMenu(page, "Hesabım");
+	await chooseFromAccountMenu(page, "Hesap");
 	const data = main.getByRole("region", { name: "Verilerim" });
 	const removal = main.getByRole("region", { name: "Hesabı silme" });
 	await expect(removal).toContainText("geri alınamaz");

@@ -116,7 +116,7 @@ test("change the password, then the e-mail, then reset a forgotten one", async (
 	await test.step("password change ends the other Oturum only", async () => {
 		const before = (await token(one.page)) as string;
 		const other = (await token(two.page)) as string;
-		await chooseFromAccountMenu(one.page, "Hesabım");
+		await chooseFromAccountMenu(one.page, "Hesap");
 		const form = main.getByRole("region", { name: "Parola değiştirme" });
 		await expectAccessible(one.page);
 		await form.getByLabel("Mevcut parola").fill("yanlis-parola-123");

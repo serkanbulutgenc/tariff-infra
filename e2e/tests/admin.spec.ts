@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { expectSignedInAs, header } from "./helpers/account";
+import { accountMenu, expectSignedInAs, header } from "./helpers/account";
 
 const composeFile = fileURLToPath(
 	new URL("../../compose.local.yml", import.meta.url),
@@ -208,7 +208,8 @@ test("a staff Hesap gets in only with the authenticator code", async ({
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 		"Genel bakış",
 	);
-	await expect(account).toHaveCount(0);
+	// The panel has an account menu of its own, named otherwise.
+	await expect(accountMenu(page)).toHaveCount(0);
 	await expectAccessible(page);
 	// On a phone the Sidebar is behind a button.
 	await page.setViewportSize({ width: 390, height: 800 });

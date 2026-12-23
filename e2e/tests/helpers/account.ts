@@ -16,5 +16,5 @@ export async function expectSignedInAs(page: Page, email: string) {
 /** Opens the account menu and chooses one of its items. */
 export async function chooseFromAccountMenu(page: Page, name: string) {
 	await accountMenu(page).click();
-	await page.getByRole("menuitem", { name }).click();
+	await page.getByRole("menuitem", { name, exact: true }).click();
 }
