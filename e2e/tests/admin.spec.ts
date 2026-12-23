@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { accountMenu, expectSignedInAs, header } from "./helpers/account";
 
 const composeFile = fileURLToPath(
 	new URL("../../compose.local.yml", import.meta.url),
@@ -141,9 +142,7 @@ test("a Üye sees nothing of the panel", async ({ page, request }) => {
 	await expectNoPanel(page);
 
 	await logIn(page, email);
-	await expect(page.getByRole("navigation", { name: "Hesap" })).toContainText(
-		email,
-	);
+	await expectSignedInAs(page, email);
 	// No code is asked of a Üye, and none can be set up.
 	await expectNoPanel(page);
 	const headers = { "X-Session-Token": await token(page) };
@@ -167,7 +166,7 @@ test("a staff Hesap gets in only with the authenticator code", async ({
 	const email = `yonetici-${Date.now()}@example.com`;
 	createHesap(email, true);
 	const main = page.getByRole("main");
-	const account = page.getByRole("navigation", { name: "Hesap" });
+	const account = header(page);
 	const panel = page.getByRole("navigation", { name: "Yönetim" });
 	const status = async () =>
 		(
@@ -177,7 +176,7 @@ test("a staff Hesap gets in only with the authenticator code", async ({
 		).status();
 
 	await logIn(page, email);
-	await expect(account).toContainText(email);
+	await expectSignedInAs(page, email);
 	expect(await status()).toBe(404);
 	await page.goto("/yonetim", { waitUntil: "networkidle" });
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -201,7 +200,7 @@ test("a staff Hesap gets in only with the authenticator code", async ({
 	await expectAccessible(page);
 	await main.getByLabel("Doğrulama kodu").fill(totp(key));
 	await main.getByRole("button", { name: "Doğrula" }).click();
-	await expect(account).toContainText(email);
+	await expectSignedInAs(page, email);
 	expect(await status()).toBe(200);
 
 	await page.goto("/yonetim", { waitUntil: "networkidle" });
@@ -209,7 +208,8 @@ test("a staff Hesap gets in only with the authenticator code", async ({
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 		"Genel bakış",
 	);
-	await expect(account).toHaveCount(0);
+	// The panel has an account menu of its own, named otherwise.
+	await expect(accountMenu(page)).toHaveCount(0);
 	await expectAccessible(page);
 	// On a phone the Sidebar is behind a button.
 	await page.setViewportSize({ width: 390, height: 800 });
@@ -246,9 +246,7 @@ test("the Yönetici disables, reopens and deletes a Üye", async ({
 	const context = await browser.newContext();
 	const uye = await context.newPage();
 	await logIn(uye, email);
-	await expect(uye.getByRole("navigation", { name: "Hesap" })).toContainText(
-		email,
-	);
+	await expectSignedInAs(uye, email);
 	const oturum = await token(uye);
 	const favorites = async () =>
 		(
@@ -261,9 +259,7 @@ test("the Yönetici disables, reopens and deletes a Üye", async ({
 	await logIn(page, admin);
 	await main.getByLabel("Doğrulama kodu").fill(totp(key));
 	await main.getByRole("button", { name: "Doğrula" }).click();
-	await expect(page.getByRole("navigation", { name: "Hesap" })).toContainText(
-		admin,
-	);
+	await expectSignedInAs(page, admin);
 	await page.goto("/yonetim", { waitUntil: "networkidle" });
 	await page
 		.getByRole("navigation", { name: "Yönetim" })

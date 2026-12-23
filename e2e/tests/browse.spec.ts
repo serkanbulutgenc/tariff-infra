@@ -15,8 +15,11 @@ test("a visitor browses from the home page to a GTİP", async ({ page }) => {
 	});
 
 	const heading = page.getByRole("heading", { level: 1 });
+	// The home page leads to the sections, which are their own page.
+	await page.getByRole("link", { name: "Bölümlere git" }).click();
+	await expect(heading).toHaveText("Tarife Bölümleri");
 	for (const [link, title] of [
-		[/Bölüm 1:/, "Sentetik canlı hayvanlar"],
+		[/^Bölüm 1\s/, "Sentetik canlı hayvanlar"],
 		[/^01 /, "Canlı hayvanlar"],
 		[/^01\.01 /, "Canlı atlar"],
 		[/^0101\.29 /, "Diğerleri"],
@@ -27,7 +30,7 @@ test("a visitor browses from the home page to a GTİP", async ({ page }) => {
 	}
 
 	await expect(page).toHaveURL(/\/tarife\/010129100000$/);
-	await expect(page.getByText("Tam tanım:")).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Tam tanım" })).toBeVisible();
 	await expect(page.locator("body")).toHaveAttribute(
 		"data-same-document",
 		"yes",

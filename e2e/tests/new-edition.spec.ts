@@ -70,6 +70,7 @@ if not Edition.objects.filter(year=2027, published_at__isnull=False).exists():
     call_command("import_rates", str(out / "rates.csv"), edition=2027)
 call_command("publish_edition", 2027)
 `;
+import { chooseFromAccountMenu, expectSignedInAs, header } from "./helpers/account";
 
 async function expectAccessible(page: Page) {
 	const { violations } = await new AxeBuilder({ page })
@@ -128,7 +129,7 @@ test("saved Kods stay when the next year's edition lacks them", async ({
 
 	const problems: string[] = [];
 	page.on("pageerror", (error) => problems.push(error.message));
-	const account = page.getByRole("navigation", { name: "Hesap" });
+	const account = header(page);
 	const main = page.getByRole("main");
 	const banner = main.getByText("1 kayıtlı kodunuz yeni cetvelde yok");
 	const rows = (name: string) =>
@@ -168,19 +169,19 @@ test("saved Kods stay when the next year's edition lacks them", async ({
 	await main.getByLabel("E-posta").fill(email);
 	await main.getByLabel("Parola").fill(password);
 	await main.getByRole("button", { name: "Giriş yap" }).click();
-	await expect(account).toContainText(email);
+	await expectSignedInAs(page, email);
 
-	await account.getByRole("link", { name: "Favoriler" }).click();
+	await chooseFromAccountMenu(page, "Favoriler");
 	await expectPage("Favoriler", 0);
 
-	await account.getByRole("link", { name: "Listeler" }).click();
+	await chooseFromAccountMenu(page, "Listeler");
 	await expect(banner).toHaveCount(1);
 	await main.getByRole("link", { name: "İthalat" }).click();
 	await expectPage("İthalat", 1);
 
 	// The vanished Kod is the Hesap's own visit: merging the browser's list at
 	// login passes over a Kod the current edition lacks.
-	await account.getByRole("link", { name: "Son Ziyaretler" }).click();
+	await chooseFromAccountMenu(page, "Son Ziyaretler");
 	await expectPage("Son Ziyaretler", 1);
 
 	expect(problems).toEqual([]);

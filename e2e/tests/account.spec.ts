@@ -11,6 +11,11 @@ import {
 	type Page,
 	test,
 } from "@playwright/test";
+import {
+	chooseFromAccountMenu,
+	expectSignedInAs,
+	header,
+} from "./helpers/account";
 
 const mail = `http://localhost:${process.env.MAIL_PORT ?? 8025}/api/v1`;
 const first = "uzun-ve-ozgun-parola-42";
@@ -46,7 +51,7 @@ const codeIn = (text: string) => text.match(/\b\d{6}\b/)?.[0] as string;
 const token = (page: Page) =>
 	page.evaluate(() => localStorage.getItem("tariff.session"));
 
-const account = (page: Page) => page.getByRole("navigation", { name: "Hesap" });
+const account = header;
 
 async function sessionStatus(request: APIRequestContext, value: string) {
 	const response = await request.get("/api/auth/app/v1/auth/session", {
@@ -104,14 +109,14 @@ test("change the password, then the e-mail, then reset a forgotten one", async (
 	});
 	await main.getByLabel("Doğrulama kodu").fill(codeIn(signupMail));
 	await main.getByRole("button", { name: "Doğrula" }).click();
-	await expect(account(one.page)).toContainText(email);
+	await expectSignedInAs(one.page, email);
 	await logIn(two.page, email, first);
-	await expect(account(two.page)).toContainText(email);
+	await expectSignedInAs(two.page, email);
 
 	await test.step("password change ends the other Oturum only", async () => {
 		const before = (await token(one.page)) as string;
 		const other = (await token(two.page)) as string;
-		await account(one.page).getByRole("link", { name: email }).click();
+		await chooseFromAccountMenu(one.page, "Hesap");
 		const form = main.getByRole("region", { name: "Parola değiştirme" });
 		await expectAccessible(one.page);
 		await form.getByLabel("Mevcut parola").fill("yanlis-parola-123");
@@ -129,7 +134,7 @@ test("change the password, then the e-mail, then reset a forgotten one", async (
 		expect(await sessionStatus(request, before)).not.toBe(200);
 		expect(await sessionStatus(request, other)).not.toBe(200);
 		await one.page.reload({ waitUntil: "networkidle" });
-		await expect(account(one.page)).toContainText(email);
+		await expectSignedInAs(one.page, email);
 		await two.page.reload({ waitUntil: "networkidle" });
 		await expect(
 			account(two.page).getByRole("link", { name: "Giriş yap" }),
@@ -138,9 +143,13 @@ test("change the password, then the e-mail, then reset a forgotten one", async (
 
 	await test.step("e-mail change ends no Oturum", async () => {
 		await logIn(two.page, email, second);
-		await expect(account(two.page)).toContainText(email);
+		await expectSignedInAs(two.page, email);
 		const mine = (await token(one.page)) as string;
 		const other = (await token(two.page)) as string;
+		// The profile's forms are one tab each; Parola is the one shown first.
+		const openEmailTab = () =>
+			main.getByRole("tab", { name: "E-posta", exact: true }).click();
+		await openEmailTab();
 		const form = main.getByRole("region", { name: "E-posta değiştirme" });
 		const login = (address: string) =>
 			request.post("/api/auth/app/v1/auth/login", {
@@ -159,6 +168,8 @@ test("change the password, then the e-mail, then reset a forgotten one", async (
 		expect((await login(email)).status()).toBe(200);
 		// A reload comes back to the code.
 		await one.page.reload({ waitUntil: "networkidle" });
+		// The first tab is shown again after a reload.
+		await openEmailTab();
 		const notice = await mailFrom(request, email, async () => {
 			await form.getByLabel("Doğrulama kodu").fill(codeIn(codeMail));
 			await form.getByRole("button", { name: "Doğrula" }).click();
@@ -169,12 +180,12 @@ test("change the password, then the e-mail, then reset a forgotten one", async (
 		await expect(form.getByRole("status")).toContainText(
 			"E-posta adresiniz değiştirildi.",
 		);
-		await expect(account(one.page)).toContainText(newEmail);
+		await expectSignedInAs(one.page, newEmail);
 		expect(await token(one.page)).toBe(mine);
 		expect(await sessionStatus(request, mine)).toBe(200);
 		expect(await sessionStatus(request, other)).toBe(200);
 		await two.page.reload({ waitUntil: "networkidle" });
-		await expect(account(two.page)).toContainText(newEmail);
+		await expectSignedInAs(two.page, newEmail);
 		expect((await login(email)).status()).toBe(400);
 		expect((await login(newEmail)).status()).toBe(200);
 	});
@@ -219,7 +230,7 @@ test("change the password, then the e-mail, then reset a forgotten one", async (
 			).toBeVisible();
 		}
 		await logIn(three.page, newEmail, third);
-		await expect(account(three.page)).toContainText(newEmail);
+		await expectSignedInAs(three.page, newEmail);
 		expect(three.problems).toEqual([]);
 	});
 

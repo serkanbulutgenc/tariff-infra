@@ -58,25 +58,30 @@ test("the chosen theme is kept in a cookie, and can be given up", async ({
 	await page.emulateMedia({ colorScheme: "light" });
 	await page.goto("/", { waitUntil: "networkidle" });
 
-	const select = page.getByLabel("Tema");
+	// The header's theme button is named for the choice in force.
+	const button = page.getByRole("button", { name: /^Tema: / });
+	const choose = async (label: string) => {
+		await button.click();
+		await page.getByRole("menuitem", { name: label }).click();
+	};
 	const themeCookie = async () =>
 		(await context.cookies()).find((c) => c.name === "theme")?.value;
-	await expect(select).toHaveValue("system");
+	await expect(button).toHaveAccessibleName("Tema: Sistem");
 
-	await select.selectOption({ label: "Koyu" });
+	await choose("Koyu");
 	expect(await backgroundLightness(page)).toBeLessThan(64);
 	expect(await themeCookie()).toBe("dark");
 
 	await page.reload({ waitUntil: "networkidle" });
 	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-	await expect(select).toHaveValue("dark");
+	await expect(button).toHaveAccessibleName("Tema: Koyu");
 
 	// A client-side navigation re-renders the shell: the choice must survive it.
-	await page.getByRole("link", { name: "Hakkında" }).click();
+	await page.getByRole("banner").getByRole("link", { name: "Hakkında" }).click();
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hakkında");
 	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-	await select.selectOption({ label: "Sistem" });
+	await choose("Sistem");
 	expect(await backgroundLightness(page)).toBeGreaterThan(192);
 	expect(await themeCookie()).toBeUndefined();
 	await expect(page.locator("html")).not.toHaveAttribute("data-theme");
