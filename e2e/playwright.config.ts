@@ -16,6 +16,7 @@ export default defineConfig({
 				"outage.spec.ts",
 				"membership-off.spec.ts",
 				"new-edition.spec.ts",
+				"publish.spec.ts",
 			],
 			use: { ...devices["Desktop Chrome"] },
 		},
@@ -38,6 +39,13 @@ export default defineConfig({
 			name: "new-edition",
 			testMatch: "new-edition.spec.ts",
 			dependencies: ["membership-off"],
+			use: { ...devices["Desktop Chrome"] },
+		},
+		// Publishes and rolls back editions, which every other spec would see.
+		{
+			name: "publish",
+			testMatch: "publish.spec.ts",
+			dependencies: ["new-edition"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 	],

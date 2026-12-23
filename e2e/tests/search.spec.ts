@@ -3,13 +3,19 @@ import { expect, type Page, test } from "@playwright/test";
 const searchBox = (page: Page) =>
 	page.getByRole("searchbox", { name: "Tarifede ara" });
 
+/** The landing page's own box, named by its question. */
+const landingBox = (page: Page) =>
+	page.getByRole("searchbox", { name: "GTİP kodu ya da eşya adı ile ara" });
+
 const results = (page: Page) =>
 	page.getByRole("list", { name: "Sonuçlar" }).getByRole("listitem");
 
-test("a visitor searches in Turkish from the header of any page", async ({
+test("a visitor reaches search from the header of any page", async ({
 	page,
 }) => {
 	await page.goto("/tarife/0902", { waitUntil: "networkidle" });
+	await page.getByRole("banner").getByRole("link", { name: "Tarifede ara" }).click();
+	await expect(page).toHaveURL(/\/ara$/);
 	await searchBox(page).fill("kasaplık inek");
 	await searchBox(page).press("Enter");
 
@@ -45,7 +51,7 @@ test("digits search by code prefix, however they are written", async ({
 	await expect(searchBox(page)).toHaveValue("101");
 
 	await page.goto("/");
-	await searchBox(page).fill("0101.29");
+	await landingBox(page).fill("0101.29");
 	await page.getByRole("button", { name: "Ara" }).click();
 
 	await expect(results(page)).toHaveCount(3);
@@ -72,8 +78,8 @@ test.describe("without JavaScript", () => {
 
 	test("the search box is a form that works", async ({ page }) => {
 		await page.goto("/");
-		await searchBox(page).fill("eşek");
-		await searchBox(page).press("Enter");
+		await landingBox(page).fill("eşek");
+		await landingBox(page).press("Enter");
 
 		await expect(results(page).first()).toContainText("01.01");
 		await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
@@ -105,9 +111,8 @@ test("the search page is titled, canonical and not indexed", async ({
 
 test("the 404 page has a search box of its own", async ({ page }) => {
 	await page.goto("/tarife/999999", { waitUntil: "networkidle" });
-	await expect(page.getByRole("search", { name: "Tarifede ara" })).toHaveCount(
-		1,
-	);
+	// The header has only an icon now, so this is the one box on the page.
+	await expect(page.getByRole("search")).toHaveCount(1);
 	const own = page.getByRole("search", { name: "Aradığınız kalemi arayın" });
 
 	await own.getByRole("searchbox").fill("0902");
@@ -117,16 +122,17 @@ test("the 404 page has a search box of its own", async ({ page }) => {
 	await expect(results(page)).toHaveCount(2);
 });
 
-test("on a narrow screen the header holds the search box and the theme", async ({
+test("on a narrow screen the header holds the search icon and the menu", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 360, height: 740 });
-	await page.goto("/", { waitUntil: "networkidle" });
+	await page.goto("/tarife/0902", { waitUntil: "networkidle" });
 	const header = page.getByRole("banner");
 
-	await expect(header.getByRole("searchbox")).toBeInViewport({ ratio: 1 });
-	await expect(header.getByRole("button", { name: "Ara" })).toBeInViewport({
+	await expect(header.getByRole("link", { name: "Tarifede ara" })).toBeInViewport(
+		{ ratio: 1 },
+	);
+	await expect(header.getByRole("button", { name: "Menüyü aç" })).toBeInViewport({
 		ratio: 1,
 	});
-	await expect(header.getByLabel("Tema")).toBeInViewport({ ratio: 1 });
 });

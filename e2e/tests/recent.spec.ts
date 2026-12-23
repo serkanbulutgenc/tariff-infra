@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { accountMenu, chooseFromAccountMenu, expectSignedInAs, header } from "./helpers/account";
 
 const password = "uzun-ve-ozgun-parola-42";
 const composeFile = fileURLToPath(
@@ -70,7 +71,7 @@ test("each Üye of a shared browser gets their own, and a visitor's once", async
 		if (sent.url().includes("/api/v1/me/recent/")) sentToMe.push(sent.method());
 	});
 
-	const account = page.getByRole("navigation", { name: "Hesap" });
+	const account = header(page);
 	const main = page.getByRole("main");
 	const rows = main
 		.getByRole("list", { name: "Son Ziyaretler" })
@@ -79,17 +80,23 @@ test("each Üye of a shared browser gets their own, and a visitor's once", async
 		page.evaluate(() => localStorage.getItem("tariff.recent"));
 	const open = (code: string) =>
 		page.goto(`/tarife/${code}`, { waitUntil: "networkidle" });
-	const openList = () =>
-		account.getByRole("link", { name: "Son Ziyaretler" }).click();
+	// A Üye's link is in the account menu, a visitor's in the header bar.
+	const openList = async () => {
+		if ((await accountMenu(page).count()) > 0) {
+			await chooseFromAccountMenu(page, "Son Ziyaretler");
+		} else {
+			await account.getByRole("link", { name: "Son Ziyaretler" }).click();
+		}
+	};
 	async function logIn(email: string) {
 		await page.goto("/giris", { waitUntil: "networkidle" });
 		await main.getByLabel("E-posta").fill(email);
 		await main.getByLabel("Parola").fill(password);
 		await main.getByRole("button", { name: "Giriş yap" }).click();
-		await expect(account).toContainText(email);
+		await expectSignedInAs(page, email);
 	}
 	async function logOut() {
-		await account.getByRole("button", { name: "Çıkış yap" }).click();
+		await chooseFromAccountMenu(page, "Çıkış yap");
 		await expect(account.getByRole("link", { name: "Giriş yap" })).toBeVisible();
 	}
 

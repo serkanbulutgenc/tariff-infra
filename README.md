@@ -12,7 +12,9 @@ KEEP=1 ./scripts/e2e.sh     # leave it running on http://localhost:8080
 ```
 
 Sign-up is on locally (`MEMBERSHIP_ENABLED`, off in production), and the mails
-with the codes are caught at http://localhost:8025 (`MAIL_PORT`).
+with the codes are caught at http://localhost:8025 (`MAIL_PORT`). The management
+panel (`ADMIN_PANEL_ENABLED`) is on too; see
+[Yönetici](docs/server-setup.md#yönetici) for how a Hesap gets into it.
 
 The images default to `ghcr.io/serkanbulutgenc/tariff-{back,front}:main`. To test
 local changes, build them and set `BACK_IMAGE` and `FRONT_IMAGE`:

@@ -3,8 +3,9 @@
 #
 # Run deploy.sh on this machine against a stand-in Caddy and a throwaway clone of
 # the committed HEAD: first deploy, data import, redeploy and every rollback.
-# Both images must be pullable or already tagged locally, and ../tariff-back must
-# have the back tag's commit.
+# Both images must be pullable or already tagged locally, and ../tariff-back (or
+# TARIFF_BACK_DIR) must have the back tag's commit. COMPOSE_PROJECT_NAME renames
+# the stack, "tariff" otherwise.
 #
 # deploy.sh's curl is replaced by a fake that sends nothing, so the real HTTP
 # check is NOT exercised. Routing is checked from inside the front container.
@@ -17,13 +18,17 @@ set -o errexit -o nounset -o pipefail
 back=$1 front=$2
 src=$(cd "$(dirname "$0")/.." && pwd)
 front_repo=ghcr.io/serkanbulutgenc/tariff-front
+back_repo=ghcr.io/serkanbulutgenc/tariff-back
+back_dir=${TARIFF_BACK_DIR:-$src/../tariff-back}
+project=${COMPOSE_PROJECT_NAME:-tariff}
 unhealthy=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+noworker=dddddddddddddddddddddddddddddddddddddddd
 badpage=cccccccccccccccccccccccccccccccccccccccc
 
 # It creates and destroys these, so it must not find them already there.
 if docker network inspect caddy-net >/dev/null 2>&1 ||
-  [[ -n $(docker volume ls --quiet --filter label=com.docker.compose.project=tariff) ]]; then
-  echo "refusing to run: caddy-net or the tariff stack's volumes already exist" >&2
+  [[ -n $(docker volume ls --quiet --filter label=com.docker.compose.project="$project") ]]; then
+  echo "refusing to run: caddy-net or the $project stack's volumes already exist" >&2
   exit 1
 fi
 
@@ -40,7 +45,7 @@ cleanup() {
   compose down --volumes >/dev/null 2>&1 || true
   docker stop tariff-rehearsal-caddy >/dev/null 2>&1 || true
   docker network rm caddy-net >/dev/null 2>&1 || true
-  docker rmi "$front_repo:$unhealthy" "$front_repo:$badpage" >/dev/null 2>&1 || true
+  docker rmi "$front_repo:$unhealthy" "$front_repo:$badpage" "$back_repo:$noworker" >/dev/null 2>&1 || true
   echo "left behind: $work"
 }
 trap cleanup EXIT
@@ -48,8 +53,8 @@ trap cleanup EXIT
 fail() {
   echo "FAIL: $*" >&2
   tail -n 30 "$work/last.log" >&2 || true
-  docker logs --tail 30 tariff-tariff-django-1 >&2 || true
-  docker exec tariff-tariff-postgres-1 psql -U tariff -d tariff -tAc "select count(*) from tariff_node" >&2 || true
+  docker logs --tail 30 "$project-tariff-django-1" >&2 || true
+  docker exec "$project-tariff-postgres-1" psql -U tariff -d tariff -tAc "select count(*) from tariff_node" >&2 || true
   exit 1
 }
 
@@ -58,7 +63,7 @@ git -C "$work/origin" checkout --quiet -B main "$(git -C "$src" rev-parse HEAD)"
 git clone --quiet --branch main "$work/origin" "$work/server"
 infra=$(git -C "$work/server" rev-parse HEAD)
 for file in tree.json rates.csv groups.csv; do
-  git -C "$src/../tariff-back" show "$back:tests/fixtures/synthetic/$file" >"$work/$file"
+  git -C "$back_dir" show "$back:tests/fixtures/synthetic/$file" >"$work/$file"
 done
 
 printf '{\n\tlocal_certs\n}\nimport sites/*.caddy\n' >"$work/caddy/Caddyfile"
@@ -73,7 +78,7 @@ printf '%s\n' \
 # The fake curl: answers 500 while the front container runs the "bad page" tag.
 cat >"$work/bin/curl" <<EOF
 #!/usr/bin/env bash
-image=\$(docker inspect --format '{{.Config.Image}}' tariff-tariff-front-1)
+image=\$(docker inspect --format '{{.Config.Image}}' "$project-tariff-front-1")
 if [[ \$image == *:$badpage ]]; then printf 500; else printf 200; fi
 EOF
 chmod +x "$work/bin/curl"
@@ -83,6 +88,11 @@ docker tag "$front_repo:$front" "$front_repo:$badpage"
 # The Caddy image has no node, so the front healthcheck can never pass.
 docker pull --quiet caddy:2 >/dev/null
 docker tag caddy:2 "$front_repo:$unhealthy"
+
+# The back end with a worker that never connects.
+printf '%s\n' "FROM $back_repo:$back" 'USER root' \
+  'RUN printf "#!/bin/sh\nexec sleep infinity\n" >/app/.venv/bin/celery' 'USER django' |
+  docker build --quiet --tag "$back_repo:$noworker" - >/dev/null
 
 docker network create caddy-net >/dev/null
 docker run --detach --rm --name tariff-rehearsal-caddy --network caddy-net \
@@ -101,14 +111,18 @@ expect() {
   echo "ok: $message"
 }
 
+worker() {
+  docker inspect --format "$1" "$project-tariff-worker-1"
+}
+
 running_front() {
-  docker inspect --format '{{.Config.Image}}' tariff-tariff-front-1
+  docker inspect --format '{{.Config.Image}}' "$project-tariff-front-1"
 }
 
 # Fetch a path through the stand-in Caddy and require a status and a text.
 page() {
   docker exec --env NODE_TLS_REJECT_UNAUTHORIZED=0 --env NODE_NO_WARNINGS=1 \
-    tariff-tariff-front-1 node -e '
+    "$project-tariff-front-1" node -e '
     const [path, status, text] = process.argv.slice(1);
     fetch("https://tariff.test" + path, { redirect: "manual" }).then(async (r) => {
       const ok = String(r.status) === status && (await r.text()).includes(text);
@@ -134,13 +148,13 @@ page /robots.txt 200 "Sitemap: https://tariff.test/sitemap.xml"
 
 # Loading data, as documented in docs/server-setup.md.
 for file in tree.json rates.csv groups.csv; do
-  docker cp "$work/$file" "tariff-tariff-django-1:/tmp/$file"
+  docker cp "$work/$file" "$project-tariff-django-1:/tmp/$file"
 done
-docker exec tariff-tariff-django-1 python manage.py import_tariff /tmp/tree.json --edition 2026
-docker exec tariff-tariff-django-1 python manage.py import_rates /tmp/rates.csv --edition 2026
+docker exec "$project-tariff-django-1" python manage.py import_tariff /tmp/tree.json --edition 2026
+docker exec "$project-tariff-django-1" python manage.py import_rates /tmp/rates.csv --edition 2026
 # Publishing builds the search index; deploy.sh does not wait for Elasticsearch.
 compose up --detach --wait tariff-elasticsearch >/dev/null 2>&1
-docker exec tariff-tariff-django-1 python manage.py publish_edition 2026
+docker exec "$project-tariff-django-1" python manage.py publish_edition 2026
 page / 200 "Sentetik"
 page /bolum/1 200 "Sentetik"
 page "/ara?q=cay" 200 "Kahve, çay"
@@ -151,6 +165,12 @@ page /bolum/1 200 "Sentetik"
 
 expect 0 "deploy: done" "$deploy" "$back" "$front" "$infra"
 [[ $(dumps) -eq 1 ]] || fail "dumped with nothing to migrate"
+
+[[ $(worker '{{.State.Health.Status}}') == healthy ]] || fail "the worker is not healthy"
+
+expect 1 "rolled back" "$deploy" "$noworker" "$front" "$infra"
+[[ $(worker '{{.Config.Image}}') == *:"$back" ]] || fail "the previous worker is not running"
+[[ $(worker '{{.State.Health.Status}}') == healthy ]] || fail "the restored worker is not healthy"
 
 expect 1 "rolled back" "$deploy" "$back" "$unhealthy" "$infra"
 [[ $(running_front) == *:"$front" ]] || fail "the previous front is not running"

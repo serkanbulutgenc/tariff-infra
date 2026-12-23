@@ -34,6 +34,6 @@ test("an EMY in the source is shown", async ({ page }) => {
 test("only a GTİP page has a rates table", async ({ page }) => {
 	await page.goto("/tarife/0101");
 
-	await expect(page.getByRole("heading", { level: 1 })).toContainText("01.01");
+	await expect(page.getByRole("heading", { level: 1 })).toContainText("Canlı atlar");
 	await expect(page.getByRole("table")).toHaveCount(0);
 });

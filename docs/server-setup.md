@@ -29,7 +29,8 @@ a monitor made before the second one existed has to be added by hand.
 
 Both answer 200 when well and 503 when not. Nothing else may ask for the Redis
 address: a container health check or a deploy that did would treat a Redis
-outage as a site outage. Add that monitor once the release that has the address
+outage as a site outage. (The worker's own health check does need Redis; a
+deploy ignores it while Redis does not answer.) Add that monitor once the release that has the address
 is live; before that it answers 404.
 
 ## Host names
@@ -60,6 +61,20 @@ image was published.
 The secrets are `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_TARGET` and
 `DEPLOY_SSH_PORT` here, and `TARIFF_INFRA_DISPATCH_TOKEN` in the app repos.
 
+## Worker
+
+`tariff-worker` runs the long jobs, one at a time, from a queue in Redis (ADR
+0004). It is the back-end image with a 512 MB memory limit, as the server is
+shared. A deploy waits for it to take jobs and rolls back if it does not.
+
+What became of each job is in the database (`/admin`, Jobs). A job cut short by a
+restart, a deploy or the memory limit shows as failed and is not run again. One
+that was still waiting when Redis restarted is lost and stays "Sırada" (queued).
+
+```bash
+docker logs --tail 100 tariff-tariff-worker-1
+```
+
 ## Deploying by hand on the server
 
 Only for an emergency: GitHub is not told, so the next automatic deploy starts
@@ -85,6 +100,41 @@ answers 200 on `/` before any tariff data is published.
 API and the site together. Unset means off: `/api/auth/` and `/api/v1/me/`
 answer 404 and the site shows nothing about accounts. Leave it off until the
 go-live ticket; it also needs outgoing e-mail, below.
+
+## Yönetici
+
+A Yönetici is a staff Hesap with an authenticator app (ADR 0003). `/admin` asks
+for its code, whether or not the panel is on, and lets nobody in without one.
+
+`ADMIN_PANEL_ENABLED` in `~/tariff/server.env` switches the management panel,
+`/yonetim`, for the API and the site together. Unset means off. It also needs
+`MEMBERSHIP_ENABLED`. Leave it off until the go-live ticket.
+
+`YAZI_ENABLED` in the same file switches the public Yazı pages: `/yazilar`,
+`/yazilar/{slug}`, their sitemap file, the three latest on the home page and the
+links on the Kod pages. Unset means off, and then each of those is a 404 or simply
+not there. It is independent of the panel: the panel can write Yazılar while they
+are not shown. Leave it off until the go-live ticket.
+
+Set up the authenticator app from the server's shell. It prints a QR code and
+the key, then asks for the code the app shows:
+
+```bash
+docker exec -it tariff-tariff-django-1 python manage.py staff_totp you@example.com
+```
+
+With the panel on, a staff Hesap can also do this on the site: log in, then open
+`/yonetim/kurulum`. Do it as soon as the account exists, so that the password
+alone never lets someone else set up theirs.
+
+**Lost phone:** run the same command again to set up a new one, or remove it:
+
+```bash
+docker exec tariff-tariff-django-1 python manage.py staff_totp you@example.com --reset
+```
+
+Either ends the panel and `/admin` access of every Oturum opened with the old
+one. Change the password too if the phone may be in someone else's hands.
 
 ## Outgoing e-mail
 
@@ -165,6 +215,14 @@ first restore rehearsal.
 - Only nightly dumps are uploaded; pre-migration dumps stay on the server.
 - Each dump goes with the deletion ledger of that night,
   `nightly-<UTC time>.ledger.age`, kept and removed like the dumps.
+- And the pictures and attachments uploaded in the panel (the `media` Docker
+  volume, served at `/media/`), as a tar of the whole folder:
+  `nightly-<UTC time>.media.age`. It is kept and removed like the dumps, so the
+  Drive holds the last 30 nights of uploads (at most 29 days old, except the
+  newest). Without this off-site copy the uploads are not backed up at all: the
+  volume is on the same disk. An upload made after the last nightly run is lost
+  with the server. The copy grows with the uploads (10 MB each at most): watch the
+  Drive's free space.
 - The newest 30 copies are kept; older ones are deleted for good, not moved to
   Drive's trash. Copies older than 29 days go too, except the newest one, so a
   deleted account is gone from the Drive copies within about 30 days.
@@ -190,12 +248,14 @@ the old server.
 
 3. If the old server is lost, also download the newest `.ledger.age` it uploaded
    and decrypt it the same way, to `deletions.log`. Without it, accounts deleted
-   since the dump come back.
+   since the dump come back. Do the same with the newest `.media.age`, to
+   `media.tar`: without it the pictures and attachments of the Yazılar are gone
+   (`tar --list --file media.tar` shows what is in it).
 4. Copy `restore.dump` to the server and load it with `restore.sh`, as below (into
    the disposable database unless you are replacing lost data), with
-   `--ledger deletions.log` if you have one. Deploy first: `restore.sh` needs a
-   release.
-5. Delete `key.txt`, and `restore.dump` on both machines.
+   `--ledger deletions.log` if you have one and `--media media.tar` when replacing
+   the live data. Deploy first: `restore.sh` needs a release.
+5. Delete `key.txt`, `restore.dump` and `media.tar` on both machines.
 
 ### Restoring
 
@@ -214,6 +274,11 @@ and leaves them stopped:
 ```sh
 ./scripts/restore.sh --replace-live /path/to/dump
 ```
+
+With `--media /path/to/media.tar` (decrypted, from `backup.sh`) it also unpacks the
+uploaded pictures and attachments into the `media` volume, after the database. It
+only goes with `--replace-live` and only adds files: their names are random and
+never reused. Never remove the volume (`docker compose down --volumes`).
 
 ### Deleted accounts
 
@@ -272,6 +337,40 @@ sent; the reason is in `cleanup-accounts.log`. An account whose warning was not
 sent is not deleted, and is tried again the next night. An address that the mail
 server always refuses keeps the check red until someone looks at it.
 
+## Resmî Gazete suggestions
+
+`scripts/fetch-gazette-drafts.sh` runs `manage.py fetch_gazette_drafts` in the
+django container once a day. It reads the index of today's Resmî Gazete issue and
+of the two days before (so a missed run is made up for), the duplicate
+(mükerrer) issues included, and for each entry whose title has one of the words
+gümrük, ithalat, ilave gümrük vergisi, tarife, damping, korunma önlemi (any
+Turkish capitals) it opens an unpublished Yazı with the title, the date and the
+link. The Yönetici finds them under "Resmî Gazete önerileri" in `/yonetim/yazilar`
+and writes the body.
+
+- A link is opened once. A suggestion that was deleted stays deleted.
+- It is polite: one page per issue, 3 seconds apart, and the script does not run
+  twice within 20 hours whatever cron says (`--force` for a run by hand).
+- If a page no longer looks like an index, the command fails and there is no ping;
+  the reason is in `fetch-gazette-drafts.log`. A day without a page (not
+  published yet) is no failure, but if no page at all is found it fails.
+- While `ADMIN_PANEL_ENABLED` is off it fetches nothing and succeeds, so the check
+  still says that cron runs.
+
+Set it up once, after the release with `fetch_gazette_drafts` is deployed:
+
+1. In <https://healthchecks.io>, add a check of its own: period 1 day, grace
+   2 hours, alerting your e-mail.
+2. Put its ping URL in `~/tariff/server.env` as `GAZETTE_PING_URL`.
+3. Add the line to the deploy user's crontab (`crontab -e`):
+
+   ```cron
+   37 6 * * * /home/<user>/tariff-infra/scripts/fetch-gazette-drafts.sh >>/home/<user>/tariff/fetch-gazette-drafts.log 2>&1
+   ```
+
+4. Run it once by hand with the same full path (add `--force` if it already ran
+   today), and see the check turn green.
+
 ## Loading tariff data
 
 `scripts/golive-setup.sh` walks through all of this from your laptop, for the
@@ -302,6 +401,34 @@ edition has both; importing the tree again removes the rates.
 not backed up. To rebuild a lost index, or to give one to an edition published
 before search existed, run `publish_edition` for the current year again. Going
 back to an earlier year is the same command with that year.
+
+### From the panel
+
+With `ADMIN_PANEL_ENABLED` on, a Yönetici does the same in Yönetim → Tarife
+işlemleri (ADR 0002), without SSH: upload the files, try (a dry run: nothing is
+written), read the report, import into the draft. Importing is offered only after
+a successful try of the same upload, kind and year; tree first, then rates.
+Publishing is not there yet. The commands above keep working and run the same
+code.
+
+- The files are on the `tariff-sources` volume (`/app/sources` in `tariff-django`
+  and `tariff-worker`). Nothing serves it, and nothing reads a file back. The
+  last 5 uploads are kept; delete them in the panel when done. The volume is not
+  backed up: the yearly files are yours.
+- Per file at most 16 MB (tree), 10 MB (rates), 1 MB (groups); Caddy cuts a
+  request at 32 MB. The 2026 files are 4.1 MB and 3.9 MB, and the worker (512 MB)
+  needs about 150 MB over idle to read the rates, so raise the rates limit only
+  together with the worker's.
+- Before a real import the worker takes `pg_dump --format custom` into
+  `/app/sources/dumps` (the last 5 are kept) and writes nothing if that fails.
+  To go back: `docker cp tariff-tariff-worker-1:/app/sources/dumps/<file>
+  ~/restore.dump`, then `scripts/restore.sh` as under Restoring. The nightly and
+  pre-migration dumps are the ones that are backed up.
+- One tariff job at a time. A job that was queued when Redis restarted shows
+  "Sırada" until it is cancelled in the panel, or for 35 minutes. A deploy kills a
+  running job after 10 seconds, and it shows as failed: do not deploy during an
+  import. Real runs take seconds to a minute; the task's limits are 10 and 12
+  minutes.
 
 ## Rehearsing a deploy
 

@@ -5,10 +5,15 @@ name: tariff-local
 services:
   postgres:
     image: postgres:18
+    mem_limit: 512m
     environment:
       POSTGRES_DB: tariff
       POSTGRES_USER: tariff
       POSTGRES_PASSWORD: local-only
+    volumes:
+      # Named, so that the data outlives a recreated container. The image keeps
+      # its data under /var/lib/postgresql (the version's own folder inside).
+      - postgres-data:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U tariff -d tariff']
       interval: 2s
@@ -17,10 +22,15 @@ services:
 
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    # 512m heap + off-heap/metaspace headroom; keeps ES from taking the whole host.
+    mem_limit: 1g
     environment:
       discovery.type: single-node
       xpack.security.enabled: 'false'
       ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      # Named, so that the search index outlives a recreated container.
+      - elasticsearch-data:/usr/share/elasticsearch/data
     healthcheck:
       test: ['CMD-SHELL', 'curl -fs "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"']
       interval: 10s
@@ -31,7 +41,7 @@ services:
     image: redis:8
     mem_limit: 128m
     command: [redis-server, --save, '', --appendonly, 'no',
-              --maxmemory, 64mb, --maxmemory-policy, allkeys-lru]
+              --maxmemory, 64mb, --maxmemory-policy, volatile-lru]
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
@@ -40,11 +50,13 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.21
+    mem_limit: 128m
     ports:
       - '127.0.0.1:${MAIL_PORT:-8025}:8025'
 
   migrate:
     image: &back-image ${BACK_IMAGE:-ghcr.io/serkanbulutgenc/tariff-back:main}
+    mem_limit: 512m
     environment: &back-environment
       DJANGO_SETTINGS_MODULE: config.settings.production
       DJANGO_SECRET_KEY: local-only-not-a-secret
@@ -63,11 +75,14 @@ services:
       REDIS_URL: redis://redis:6379/0
       # Off in production; on here so that it is tested.
       MEMBERSHIP_ENABLED: &membership ${MEMBERSHIP_ENABLED:-True}
+      ADMIN_PANEL_ENABLED: &panel ${ADMIN_PANEL_ENABLED:-True}
+      YAZI_ENABLED: &yazi ${YAZI_ENABLED:-True}
       # Mail is caught: http://localhost:8025. Nothing leaves this machine.
       EMAIL_HOST: mailpit
       EMAIL_PORT: '1025'
     volumes:
       - deletion-ledger:/app/ledger
+      - media:/app/tariff_code/media
     command: python manage.py migrate --noinput
     depends_on:
       postgres:
@@ -75,12 +90,15 @@ services:
 
   django:
     image: *back-image
+    mem_limit: 768m
     environment: *back-environment
     command: /start
     volumes:
       # The synthetic data, from a tariff-back checkout matching the image.
       - ${TARIFF_BACK_DIR:-../tariff-back}/tests/fixtures/synthetic:/data:ro
       - deletion-ledger:/app/ledger
+      - media:/app/tariff_code/media
+      - tariff-sources:/app/sources
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -101,14 +119,43 @@ services:
       timeout: 10s
       retries: 24
 
+  # Long jobs, as in production.
+  worker:
+    image: *back-image
+    # The memory limit can stop the whole container.
+    restart: unless-stopped
+    mem_limit: 512m
+    environment: *back-environment
+    command: [celery, -A, config.celery_app, worker, --loglevel=INFO,
+              --concurrency=1, --disable-prefetch, --max-tasks-per-child=1]
+    volumes:
+      - deletion-ledger:/app/ledger
+      - media:/app/tariff_code/media
+      - tariff-sources:/app/sources
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - celery --broker "$$REDIS_URL" inspect ping --destination "celery@$$HOSTNAME" --timeout 5
+      interval: 15s
+      timeout: 15s
+      retries: 8
+
   front:
     image: ${FRONT_IMAGE:-ghcr.io/serkanbulutgenc/tariff-front:main}
+    mem_limit: 256m
     environment:
       API_INTERNAL_URL: http://django:5000
       # The public origin in canonical and sitemap URLs. Production lists bare
       # host names, served over HTTPS; this one needs its scheme and port.
       SITE_HOSTS: http://localhost:${PROXY_PORT:-8080}
       MEMBERSHIP_ENABLED: *membership
+      ADMIN_PANEL_ENABLED: *panel
+      YAZI_ENABLED: *yazi
     healthcheck:
       # Any answer counts (this path is a 404): pages fail until data is
       # published, and the import waits for this check.
@@ -125,6 +172,7 @@ services:
   # Stands in for the server's Caddy: one origin for the API and the pages.
   proxy:
     image: caddy:2
+    mem_limit: 128m
     ports:
       - '127.0.0.1:${PROXY_PORT:-8080}:80'
     volumes:
@@ -136,4 +184,8 @@ services:
         condition: service_healthy
 
 volumes:
+  postgres-data:
+  elasticsearch-data:
   deletion-ledger:
+  media:
+  tariff-sources:

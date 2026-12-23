@@ -45,8 +45,9 @@ test("with search down the page says so, and browsing still works", async ({
 		}
 	}
 
-	await page.goto("/");
-	await page.getByRole("link", { name: /Bölüm 1:/ }).click();
+	// The sections are their own page; search being down does not touch them.
+	await page.goto("/tarife");
+	await page.getByRole("link", { name: /^Bölüm 1\s/ }).click();
 	await expect(page.getByRole("heading", { level: 1 })).toContainText(
 		"Sentetik canlı hayvanlar",
 	);
