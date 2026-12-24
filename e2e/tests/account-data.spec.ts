@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { chooseFromAccountMenu, header } from "./helpers/account";
+import { chooseFromAccountMenu, expectVisitor } from "./helpers/account";
 
 const password = "uzun-ve-ozgun-parola-42";
 const composeFile = fileURLToPath(
@@ -97,9 +97,7 @@ test("a Üye downloads their data, then deletes the Hesap", async ({
 	await removal.getByLabel("Mevcut parola").fill(password);
 	await removal.getByRole("button", { name: "Hesabımı sil" }).click();
 	await expect(main).toContainText("Hesabınız silindi.");
-	await expect(
-		header(page).getByRole("link", { name: "Giriş yap" }),
-	).toBeVisible();
+	await expectVisitor(page);
 	expect(await token()).toBeNull();
 
 	const session = await request.get("/api/auth/app/v1/auth/session", {
