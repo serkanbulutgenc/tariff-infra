@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { seedBtbs } from "./helpers/btb";
 import { seedYazilar } from "./helpers/yazilar";
-import { accountMenu } from "./helpers/account";
+import { accountMenu, visitorMenu } from "./helpers/account";
 
 const composeFile = fileURLToPath(
 	new URL("../../compose.local.yml", import.meta.url),
@@ -239,6 +239,7 @@ test("with membership off the site shows no way in", async ({ page }) => {
 	await page.goto("/", { waitUntil: "networkidle" });
 
 	await expect(accountMenu(page)).toHaveCount(0);
+	await expect(visitorMenu(page)).toHaveCount(0);
 	for (const name of ["Giriş yap", "Kayıt ol", "Aydınlatma Metni"]) {
 		await expect(page.getByRole("link", { name })).toHaveCount(0);
 	}
