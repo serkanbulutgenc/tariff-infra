@@ -198,3 +198,41 @@ for (const colorScheme of ["light", "dark"] as const) {
 		});
 	}
 }
+
+test("the landing page's box suggests under itself", async ({ page }) => {
+	await page.goto("/", { waitUntil: "networkidle" });
+	const main = page.getByRole("main");
+	const field = main.getByRole("combobox", {
+		name: "GTİP kodu ya da eşya adı ile ara",
+	});
+	await expect(main.getByRole("button", { name: "Ara" })).toHaveCount(0);
+
+	await field.fill("eşek");
+	await expect(main.getByRole("option").first()).toContainText("01.01");
+	await expect(main.getByRole("option", { selected: true })).toHaveCount(0);
+	const { violations } = await new AxeBuilder({ page })
+		.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+		.analyze();
+	expect(violations).toEqual([]);
+
+	await field.press("Escape");
+	await expect(main.getByRole("option").first()).toBeHidden();
+	await expect(field).toHaveValue("eşek");
+
+	await field.press("ArrowDown");
+	await field.press("ArrowDown");
+	await field.press("Enter");
+	await expect(page).toHaveURL(/\/tarife\/0101$/);
+});
+
+test("Enter in the landing page's box opens the results", async ({ page }) => {
+	await page.goto("/", { waitUntil: "networkidle" });
+	const field = page.getByRole("combobox", {
+		name: "GTİP kodu ya da eşya adı ile ara",
+	});
+
+	await field.fill("eşek");
+	await field.press("Enter");
+
+	await expect(page).toHaveURL(/\/ara\?q=e%C5%9Fek$/);
+});
