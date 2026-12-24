@@ -15,9 +15,12 @@ test("a visitor reaches search from the header of any page", async ({
 }) => {
 	await page.goto("/tarife/0902", { waitUntil: "networkidle" });
 	await page.getByRole("banner").getByRole("link", { name: "Tarifede ara" }).click();
-	await expect(page).toHaveURL(/\/ara$/);
-	await searchBox(page).fill("kasaplık inek");
-	await searchBox(page).press("Enter");
+	// Accept either, so the front end and this test can ship separately
+	// (serkanbulutgenc/tariff-infra#155): the link goes to /ara, or opens the
+	// search modal in place.
+	const box = searchBox(page).or(page.getByRole("dialog").getByRole("combobox"));
+	await box.fill("kasaplık inek");
+	await box.press("Enter");
 
 	await expect(page).toHaveURL(/\/ara\?q=kasapl%C4%B1k\+inek$/);
 	await expect(searchBox(page)).toHaveValue("kasaplık inek");
