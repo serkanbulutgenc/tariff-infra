@@ -4,8 +4,14 @@ const searchBox = (page: Page) =>
 	page.getByRole("searchbox", { name: "Tarifede ara" });
 
 /** The landing page's own box, named by its question. */
-const landingBox = (page: Page) =>
-	page.getByRole("searchbox", { name: "GTİP kodu ya da eşya adı ile ara" });
+// A combobox once it offers suggestions, a searchbox before that and without
+// JavaScript.
+const landingBox = (page: Page) => {
+	const name = "GTİP kodu ya da eşya adı ile ara";
+	return page
+		.getByRole("searchbox", { name })
+		.or(page.getByRole("combobox", { name }));
+};
 
 const results = (page: Page) =>
 	page.getByRole("list", { name: "Sonuçlar" }).getByRole("listitem");
@@ -55,7 +61,8 @@ test("digits search by code prefix, however they are written", async ({
 
 	await page.goto("/");
 	await landingBox(page).fill("0101.29");
-	await page.getByRole("button", { name: "Ara" }).click();
+	// Enter, not a button: the landing page's box no longer has one.
+	await landingBox(page).press("Enter");
 
 	await expect(results(page)).toHaveCount(3);
 	await expect(results(page).first()).toContainText("Alt Pozisyon");
