@@ -341,6 +341,8 @@ step "Add the cron line with this one command. It adds the line only if there is
 say "    for sync-btb.sh yet, so running it twice is harmless. The hour is the server"
 say "    clock: 03:40 Istanbul = 00:40 on a UTC server (change 40 0 if yours differs)."
 say ""
+# $HOME must reach the screen as text: it expands on the server, not here.
+# shellcheck disable=SC2016
 say '    crontab -l 2>/dev/null | grep -q "scripts/sync-btb.sh" && echo "already there" || { (crontab -l 2>/dev/null; echo "40 0 * * * $HOME/tariff-infra/scripts/sync-btb.sh >>$HOME/tariff/sync-btb.log 2>&1") | crontab - && echo "added"; }'
 say ""
 step "Then look at it: crontab -l | grep sync-btb   (one line, your paths)."
