@@ -337,9 +337,16 @@ stage "Nightly cron, then check the next night"
 say "$SERVER_HINT"
 step "healthchecks.io: a check with period 1 day, grace 4 hours; put its URL in"
 say "    ~/tariff/server.env as BTB_PING_URL (docs/server-setup.md, 'BTB sync')."
-step "crontab -e, add (hour is the server clock; 03:40 Istanbul = 00:40 on a UTC server):"
-say "    40 0 * * * /home/<user>/tariff-infra/scripts/sync-btb.sh >>/home/<user>/tariff/sync-btb.log 2>&1"
-confirm "Added the crontab line?" || { note "Add it, then re-run from here."; exit 1; }
+step "Add the cron line with this one command. It adds the line only if there is none"
+say "    for sync-btb.sh yet, so running it twice is harmless. The hour is the server"
+say "    clock: 03:40 Istanbul = 00:40 on a UTC server (change 40 0 if yours differs)."
+say ""
+# $HOME must reach the screen as text: it expands on the server, not here.
+# shellcheck disable=SC2016
+say '    crontab -l 2>/dev/null | grep -q "scripts/sync-btb.sh" && echo "already there" || { (crontab -l 2>/dev/null; echo "40 0 * * * $HOME/tariff-infra/scripts/sync-btb.sh >>$HOME/tariff/sync-btb.log 2>&1") | crontab - && echo "added"; }'
+say ""
+step "Then look at it: crontab -l | grep sync-btb   (one line, your paths)."
+confirm "The crontab shows one sync-btb line?" || { note "Fix the crontab, then re-run from here."; exit 1; }
 write_env CRON_ADDED "yes"
 say "The first nightly run can only be checked tomorrow."
 if confirm "Has a nightly run already happened (is it the next day)?"; then
