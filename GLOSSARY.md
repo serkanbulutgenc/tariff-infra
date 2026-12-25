@@ -58,6 +58,10 @@ _Avoid_: Boş kodlu pozisyon, ara başlık
 Bir Kodlu Düğüm'ü tanımlayan, yalnızca rakamlardan oluşan metin; baştaki sıfırlar anlamlıdır. Noktalı yazım yalnızca gösterim biçimidir.
 _Avoid_: Numara, kod numarası
 
+**Bağlayıcı Tarife Bilgisi (BTB)**:
+Gümrük ve Ticaret Bakanlığı'nın belirli bir eşyanın tarife sınıflandırmasını belirleyen resmî kararı; BTB numarasıyla tanımlanır (örn. `TR350000260084`) ve bir ya da birden çok GTİP'e atıf yapar. Hiçbir Cetvel Sürümü'ne ait değildir; yalnızca atıf yaptığı tam Kod'un sayfasında gösterilir, üst Kodlarda toplanmaz.
+_Avoid_: RTI (yalnızca İngilizce karşılığı olarak anılır), bağlayıcı karar, tarife kararı
+
 ### Arama
 
 **Arama**:
