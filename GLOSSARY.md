@@ -62,6 +62,20 @@ _Avoid_: Numara, kod numarası
 Gümrük ve Ticaret Bakanlığı'nın belirli bir eşyanın tarife sınıflandırmasını belirleyen resmî kararı; BTB numarasıyla tanımlanır (örn. `TR350000260084`) ve bir ya da birden çok GTİP'e atıf yapar. Hiçbir Cetvel Sürümü'ne ait değildir; yalnızca atıf yaptığı tam Kod'un sayfasında gösterilir, üst Kodlarda toplanmaz.
 _Avoid_: RTI (yalnızca İngilizce karşılığı olarak anılır), bağlayıcı karar, tarife kararı
 
+### Arama
+
+**Arama**:
+Geçerli Sürüm'ün Tarife Ağacı'ndaki Bölüm ve Kodlu Düğümleri Kod ya da eşya adıyla bulma. Gruplama Satırları ve Yazılar sonuç olarak çıkmaz.
+_Avoid_: Sorgu, filtreleme
+
+**Öneri**:
+Ziyaretçi ya da Üye daha yazarken gösterilen ve seçilince doğrudan ilgili Bölüm'ün ya da Kodlu Düğüm'ün sayfasını açan Arama sonucu. Arama metnini tamamlayan bir ifade değildir.
+_Avoid_: Otomatik tamamlama, autocomplete
+
+**Benzer Sonuç**:
+Normal eşleşme hiçbir şey bulamadığında, yazım hatası hoş görülerek bulunan ve benzer olduğu belirtilen Arama sonucu. Yalnızca sözcükler için vardır; Kod benzerlikle aranmaz.
+_Avoid_: Fuzzy sonuç, tahmin
+
 ### Vergiler ve yükümlülükler
 
 **Gümrük Vergisi (GV)**:

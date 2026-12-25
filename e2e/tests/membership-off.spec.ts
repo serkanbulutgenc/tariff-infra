@@ -2,8 +2,9 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { seedBtbs } from "./helpers/btb";
 import { seedYazilar } from "./helpers/yazilar";
-import { accountMenu } from "./helpers/account";
+import { accountMenu, visitorMenu } from "./helpers/account";
 
 const composeFile = fileURLToPath(
 	new URL("../../compose.local.yml", import.meta.url),
@@ -23,6 +24,7 @@ function restart(membership: "True" | "False") {
 				MEMBERSHIP_ENABLED: membership,
 				ADMIN_PANEL_ENABLED: membership,
 				YAZI_ENABLED: membership,
+				BTB_ENABLED: membership,
 			},
 		},
 	);
@@ -41,6 +43,16 @@ test.beforeAll(async ({ request }) => {
 			state: "live",
 			body: "Görünmemeli.",
 			codes: ["010121000000"],
+		},
+	]);
+	// A BTB on a Kod, to prove that it is hidden and not just missing.
+	seedBtbs([
+		{
+			no: "E2E-KAPALI",
+			codes: ["010121000000"],
+			validityStart: "2026-12-09",
+			description: "Görünmemeli.",
+			rationale: "Görünmemeli.",
 		},
 	]);
 	restart("False");
@@ -195,10 +207,39 @@ test("with the Yazılar off every public surface is a 404 or not there", async (
 	}
 });
 
+test("with the BTBs off the API has no path and the Kod page has no tab", async ({
+	page,
+	request,
+}) => {
+	for (const path of [
+		"/api/v1/btb/kod/010121000000/",
+		"/api/v1/btb/kod/010121000000",
+	]) {
+		expect((await request.get(path)).status(), path).toBe(404);
+	}
+	expect(await (await request.get("/api/v1/openapi.json")).text()).not.toContain(
+		"/api/v1/btb/",
+	);
+
+	const path = "/tarife/010121000000";
+	const html = await (await request.get(path)).text();
+	for (const text of ["BTB", "Bağlayıcı Tarife", "E2E-KAPALI"]) {
+		expect(html, text).not.toContain(text);
+	}
+	const errors: string[] = [];
+	page.on("pageerror", (error) => errors.push(error.message));
+	await page.goto(`${path}#btb`, { waitUntil: "networkidle" });
+	// The page itself is there; only the tab is not.
+	await expect(page.getByRole("tab", { name: "Vergi hesabı" })).toBeVisible();
+	await expect(page.getByRole("tab", { name: /BTB/ })).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
 test("with membership off the site shows no way in", async ({ page }) => {
 	await page.goto("/", { waitUntil: "networkidle" });
 
 	await expect(accountMenu(page)).toHaveCount(0);
+	await expect(visitorMenu(page)).toHaveCount(0);
 	for (const name of ["Giriş yap", "Kayıt ol", "Aydınlatma Metni"]) {
 		await expect(page.getByRole("link", { name })).toHaveCount(0);
 	}

@@ -5,7 +5,12 @@ import {
 	type Page,
 	test,
 } from "@playwright/test";
-import { chooseFromAccountMenu, expectSignedInAs, header } from "./helpers/account";
+import {
+	chooseAsVisitor,
+	chooseFromAccountMenu,
+	expectSignedInAs,
+	expectVisitor,
+} from "./helpers/account";
 
 const mail = `http://localhost:${process.env.MAIL_PORT ?? 8025}/api/v1`;
 const password = "uzun-ve-ozgun-parola-42";
@@ -53,11 +58,10 @@ async function expectAccessible(page: Page) {
 test("sign-up, code, logout and login", async ({ page, request }) => {
 	const problems = watch(page);
 	const email = `uye-${Date.now()}@example.com`;
-	const account = header(page);
 	const main = page.getByRole("main");
 
 	await page.goto("/", { waitUntil: "networkidle" });
-	await account.getByRole("link", { name: "Kayıt ol" }).click();
+	await chooseAsVisitor(page, "Kayıt ol");
 	await main.getByLabel("E-posta").fill(email);
 	await main.getByLabel("Parola").fill(password);
 	await main.getByRole("button", { name: "Kayıt ol" }).click();
@@ -83,7 +87,7 @@ test("sign-up, code, logout and login", async ({ page, request }) => {
 	await expectSignedInAs(page, email);
 
 	await chooseFromAccountMenu(page, "Çıkış yap");
-	await expect(account.getByRole("link", { name: "Giriş yap" })).toBeVisible();
+	await expectVisitor(page);
 	expect(await token(page)).toBeNull();
 	// The server forgot the Oturum, not only the browser.
 	const after = await request.get("/api/auth/app/v1/auth/session", {
@@ -91,7 +95,7 @@ test("sign-up, code, logout and login", async ({ page, request }) => {
 	});
 	expect(after.status()).toBe(410);
 
-	await account.getByRole("link", { name: "Giriş yap" }).click();
+	await chooseAsVisitor(page, "Giriş yap");
 	await main.getByLabel("E-posta").fill(email);
 	await main.getByLabel("Parola").fill("yanlis-parola-123");
 	await main.getByRole("button", { name: "Giriş yap" }).click();
@@ -100,7 +104,7 @@ test("sign-up, code, logout and login", async ({ page, request }) => {
 	await main.getByRole("button", { name: "Giriş yap" }).click();
 	await expectSignedInAs(page, email);
 	await chooseFromAccountMenu(page, "Çıkış yap");
-	await expect(account.getByRole("link", { name: "Kayıt ol" })).toBeVisible();
+	await expectVisitor(page);
 
 	expect(problems).toEqual([]);
 });

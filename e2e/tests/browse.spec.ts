@@ -18,16 +18,44 @@ test("a visitor browses from the home page to a GTİP", async ({ page }) => {
 	// The home page leads to the sections, which are their own page.
 	await page.getByRole("link", { name: "Bölümlere git" }).click();
 	await expect(heading).toHaveText("Tarife Bölümleri");
-	for (const [link, title] of [
-		[/^Bölüm 1\s/, "Sentetik canlı hayvanlar"],
-		[/^01 /, "Canlı hayvanlar"],
-		[/^01\.01 /, "Canlı atlar"],
-		[/^0101\.29 /, "Diğerleri"],
-		[/^0101\.29\.10\.00\.00 /, "İnek sütüyle beslenen"],
-	] as const) {
-		await page.getByRole("link", { name: link }).click();
-		await expect(heading).toContainText(title);
+	// The tree opens in place: the heading and the page stay.
+	for (const row of [/^Bölüm 1\s/, /^01 /, /^01\.01 /]) {
+		const button = page.getByRole("button", { name: row });
+		await button.click();
+		await expect(button).toHaveAttribute("aria-expanded", "true");
 	}
+	await expect(heading).toHaveText("Tarife Bölümleri");
+	await expect(page).toHaveURL(/\/tarife\?acik=b1_01_0101$/);
+
+	// Back from a detail page finds the same branches open.
+	await page.getByRole("link", { name: "Detay: 01.01", exact: true }).click();
+	await expect(heading).toContainText("Canlı atlar");
+	await page.goBack();
+	await expect(page.getByRole("button", { name: /^01\.01 / })).toHaveAttribute(
+		"aria-expanded",
+		"true",
+	);
+
+	// Closing a branch closes what is under it.
+	const section = page.getByRole("button", { name: /^Bölüm 1\s/ });
+	await section.click();
+	await section.click();
+	await expect(page.getByRole("button", { name: /^01 / })).toHaveAttribute(
+		"aria-expanded",
+		"false",
+	);
+
+	// A shared address opens its branches.
+	await page.goto("/tarife?acik=b1_01_0101_010129", {
+		waitUntil: "networkidle",
+	});
+	await page.evaluate(() => {
+		document.body.dataset.sameDocument = "yes";
+	});
+	await page
+		.getByRole("link", { name: "Detay: 0101.29.10.00.00", exact: true })
+		.click();
+	await expect(heading).toContainText("İnek sütüyle beslenen");
 
 	await expect(page).toHaveURL(/\/tarife\/010129100000$/);
 	await expect(page.getByRole("heading", { name: "Tam tanım" })).toBeVisible();

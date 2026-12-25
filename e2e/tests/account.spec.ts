@@ -14,6 +14,7 @@ import {
 import {
 	chooseFromAccountMenu,
 	expectSignedInAs,
+	expectVisitor,
 	header,
 } from "./helpers/account";
 
@@ -136,9 +137,7 @@ test("change the password, then the e-mail, then reset a forgotten one", async (
 		await one.page.reload({ waitUntil: "networkidle" });
 		await expectSignedInAs(one.page, email);
 		await two.page.reload({ waitUntil: "networkidle" });
-		await expect(
-			account(two.page).getByRole("link", { name: "Giriş yap" }),
-		).toBeVisible();
+		await expectVisitor(two.page);
 	});
 
 	await test.step("e-mail change ends no Oturum", async () => {
@@ -217,17 +216,13 @@ test("change the password, then the e-mail, then reset a forgotten one", async (
 
 		// No automatic login.
 		expect(await token(three.page)).toBeNull();
-		await expect(
-			account(three.page).getByRole("link", { name: "Giriş yap" }),
-		).toBeVisible();
+		await expectVisitor(three.page);
 		for (const value of ended) {
 			expect(await sessionStatus(request, value)).not.toBe(200);
 		}
 		for (const other of [one, two]) {
 			await other.page.reload({ waitUntil: "networkidle" });
-			await expect(
-				account(other.page).getByRole("link", { name: "Giriş yap" }),
-			).toBeVisible();
+			await expectVisitor(other.page);
 		}
 		await logIn(three.page, newEmail, third);
 		await expectSignedInAs(three.page, newEmail);

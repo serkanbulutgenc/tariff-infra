@@ -4,8 +4,14 @@ const searchBox = (page: Page) =>
 	page.getByRole("searchbox", { name: "Tarifede ara" });
 
 /** The landing page's own box, named by its question. */
-const landingBox = (page: Page) =>
-	page.getByRole("searchbox", { name: "GTİP kodu ya da eşya adı ile ara" });
+// A combobox once it offers suggestions, a searchbox before that and without
+// JavaScript.
+const landingBox = (page: Page) => {
+	const name = "GTİP kodu ya da eşya adı ile ara";
+	return page
+		.getByRole("searchbox", { name })
+		.or(page.getByRole("combobox", { name }));
+};
 
 const results = (page: Page) =>
 	page.getByRole("list", { name: "Sonuçlar" }).getByRole("listitem");
@@ -15,9 +21,12 @@ test("a visitor reaches search from the header of any page", async ({
 }) => {
 	await page.goto("/tarife/0902", { waitUntil: "networkidle" });
 	await page.getByRole("banner").getByRole("link", { name: "Tarifede ara" }).click();
-	await expect(page).toHaveURL(/\/ara$/);
-	await searchBox(page).fill("kasaplık inek");
-	await searchBox(page).press("Enter");
+	// Accept either, so the front end and this test can ship separately
+	// (serkanbulutgenc/tariff-infra#155): the link goes to /ara, or opens the
+	// search modal in place.
+	const box = searchBox(page).or(page.getByRole("dialog").getByRole("combobox"));
+	await box.fill("kasaplık inek");
+	await box.press("Enter");
 
 	await expect(page).toHaveURL(/\/ara\?q=kasapl%C4%B1k\+inek$/);
 	await expect(searchBox(page)).toHaveValue("kasaplık inek");
@@ -52,7 +61,8 @@ test("digits search by code prefix, however they are written", async ({
 
 	await page.goto("/");
 	await landingBox(page).fill("0101.29");
-	await page.getByRole("button", { name: "Ara" }).click();
+	// Enter, not a button: the landing page's box no longer has one.
+	await landingBox(page).press("Enter");
 
 	await expect(results(page)).toHaveCount(3);
 	await expect(results(page).first()).toContainText("Alt Pozisyon");

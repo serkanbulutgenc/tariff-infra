@@ -110,6 +110,11 @@ for its code, whether or not the panel is on, and lets nobody in without one.
 `/yonetim`, for the API and the site together. Unset means off. It also needs
 `MEMBERSHIP_ENABLED`. Leave it off until the go-live ticket.
 
+`BTB_ENABLED` in the same file switches the BTB (Bağlayıcı Tarife Bilgisi) tab on
+the Kod pages and `/api/v1/btb`. Unset means off, and then the API has no path and
+the tab is not there. The sync below does not depend on it: load the data first,
+check it, then turn the switch on. Leave it off until the go-live ticket.
+
 `YAZI_ENABLED` in the same file switches the public Yazı pages: `/yazilar`,
 `/yazilar/{slug}`, their sitemap file, the three latest on the home page and the
 links on the Kod pages. Unset means off, and then each of those is a 404 or simply
@@ -370,6 +375,86 @@ Set it up once, after the release with `fetch_gazette_drafts` is deployed:
 
 4. Run it once by hand with the same full path (add `--force` if it already ran
    today), and see the check turn green.
+
+## BTB sync
+
+`scripts/sync-btb.sh` runs `manage.py sync_btb` in the django container once a
+day. It walks the list of BTBs that the Ticaret Bakanlığı publishes, stores the
+new and the changed ones (a detail page is read only for those) and hides the ones
+that have gone: a BTB missing from two complete walks stops being shown, and comes
+back if it returns. It does **not** depend on `BTB_ENABLED`: the data is loaded
+before the switch is turned on.
+
+- It is polite: at least 3 seconds between requests, so a whole walk takes
+  hours. The script holds a lock (`~/tariff/sync-btb.lock`), so a run that finds
+  another going does nothing, and it does not run twice within 20 hours whatever
+  cron says (`--force` for a run by hand). A skipped run does not ping.
+- Output is a line such as `Pages: 40, New: 12, Changed: 1, Hidden: 0, Failed
+  details: 0`, after a line with the time. Details that could not be read are
+  counted in `Failed details` and tried again the next night.
+- The exit status is non-zero when the run failed (a page that is not recognised
+  any more, robots.txt that forbids it, a network error). Then there is no ping;
+  the reason is in `sync-btb.log` (the command prints only the kind of error) and
+  in Sentry.
+- A run that ends **incomplete** on purpose is not a failure: `--max-pages` exits 0,
+  hides nothing and counts no missed walk. A walk with under half the rows of the
+  last complete one (an unreasonable walk) is also written as incomplete and hides
+  nothing, but it counts as a **failure**: the command exits non-zero, there is no
+  ping, and Sentry gets a warning. Look at the `SyncRun` rows (below) when in
+  doubt.
+- Options for a run by hand: `--dry-run` reads and reports and writes nothing (not
+  even a `SyncRun`), and `--max-pages N` reads only the first N list pages.
+  Options go through the script (`./scripts/sync-btb.sh --max-pages 3`); a run
+  with options leaves no stamp and does not ping, so it neither holds back
+  tonight's run nor stands for it.
+
+**First fill.** `./scripts/btb-golive-setup.sh` walks through this and the rest
+of the go-live (tariff-infra#144) from your own machine: it says what to run on
+the server, records the numbers, and can post them to the issue. The steps
+below are what it covers. Do it by hand, and carefully, before the nightly line
+is added, and with `BTB_ENABLED` still off. Try a few pages first and look at the numbers
+and at Sentry, then increase:
+
+```sh
+./scripts/sync-btb.sh --dry-run --max-pages 2
+./scripts/sync-btb.sh --max-pages 5
+```
+
+A run with `--max-pages` is never complete, so it hides nothing. The first plain
+run (`./scripts/sync-btb.sh`) reads the whole list; start it where it can run for
+hours, for example in `tmux`, and do not stop it halfway (what it stored stays, but
+nothing is hidden).
+
+**How to tell it is working.** Cron's silence is the alarm: the ping check goes
+late when the command fails or does not run. Failures also reach Sentry, as does
+a warning when there has been no complete walk for more than 3 days (or, when
+there has never been one, when the oldest `SyncRun` is more than 3 days old, so a
+sync that fails every time is not silent until its first success). Every run
+leaves a `SyncRun` row, which you read in Django Admin (`/admin/`, **Btb › Sync
+runs**; read only, newest first): its outcome (ok, incomplete or failed), whether it
+was complete, the counts and, on the detail page, the kind of error. That answers
+"was there a complete walk?" without a shell. As a fallback, `manage.py shell` in
+the django container reaches the same rows (`apps.btb.models.SyncRun`).
+
+Set it up once, after the release with `sync_btb` is deployed and the first fill
+is done:
+
+1. In <https://healthchecks.io>, add a check of its own: period 1 day, grace
+   4 hours, alerting your e-mail.
+2. Put its ping URL in `~/tariff/server.env` as `BTB_PING_URL`.
+3. Add the line to the deploy user's crontab (`crontab -e`). It runs at 03:40
+   Istanbul time (UTC+3 all year), which is 00:40 on a server whose clock is UTC;
+   check with `timedatectl` and write the hour of the server's clock:
+
+   ```cron
+   40 0 * * * /home/<user>/tariff-infra/scripts/sync-btb.sh >>/home/<user>/tariff/sync-btb.log 2>&1
+   ```
+
+4. Run it once by hand with the same full path (add `--force` if it already ran
+   today), and see the check turn green.
+
+Turn `BTB_ENABLED` on only when a complete run has finished and the numbers look
+right (it applies on the next deploy).
 
 ## Loading tariff data
 
