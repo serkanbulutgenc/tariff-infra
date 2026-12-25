@@ -7,7 +7,7 @@ Türk Gümrük Tarife Cetveli'ni (GTİP) ve ilgili vergi bilgilerini sorgulama v
 ### Tarife yapısı
 
 **Cetvel Sürümü**:
-Bir takvim yılına ait Türk Gümrük Tarife Cetveli'nin bütünü: kendi ağacı ve oranlarıyla birlikte. Yıllar arası değişiklik yeni bir sürümdür; eski sürüm değişmez.
+Bir takvim yılına ait Türk Gümrük Tarife Cetveli'nin bütünü: kendi ağacı ve oranlarıyla birlikte. Yıllar arası değişiklik yeni bir sürümdür. Yayınlanmış bir sürümün ağacı, adları ve oranları değişmez; yalnızca Geçerli Sürüm'ün Açıklama, Ölçü Birimi ve Kanuni Vergi Haddi alanları düzeltilebilir.
 _Avoid_: Versiyon, edition, yıl verisi
 
 **Taslak Sürüm**:
@@ -57,6 +57,24 @@ _Avoid_: Boş kodlu pozisyon, ara başlık
 **Kod**:
 Bir Kodlu Düğüm'ü tanımlayan, yalnızca rakamlardan oluşan metin; baştaki sıfırlar anlamlıdır. Noktalı yazım yalnızca gösterim biçimidir.
 _Avoid_: Numara, kod numarası
+
+### Kalem bilgileri
+
+**Açıklama**:
+Bir Bölüm'e ya da Kodlu Düğüm'e ilişkin, eşya adından ayrı, biçimlendirilmiş açıklayıcı metin. Bölüm ve Fasıl'da başlangıç içeriği resmî Bölüm ve Fasıl notlarıdır.
+_Avoid_: Eşya adı, eşya tanımı (cetveldeki addır), Yazı
+
+**Ölçü Birimi**:
+Bir GTİP'teki eşyanın miktarının ifade edildiği birim (örn. Adet, m2, Çift); kapalı bir listeden gelir. Bir GTİP'in en çok bir Ölçü Birimi vardır. "Birim yok" (cetveldeki `-`) bilinen bir değerdir; henüz doldurulmamış olmakla aynı şey değildir.
+_Avoid_: Ölçü limiti, birim
+
+**Kanuni Vergi Haddi**:
+Cetvelde bir GTİP için gösterilen, 474 sayılı Kanun'la belirlenmiş yüzde. Bilgi amaçlıdır; uygulanan vergi değildir ve hesaplamaya girmez.
+_Avoid_: Gümrük Vergisi, vergi oranı, resmî vergi limiti
+
+**Elle Düzeltme**:
+Yönetici'nin bir Açıklama, Ölçü Birimi ya da Kanuni Vergi Haddi değerini, boşaltmak dahil, kendisinin belirlemesi. Alan başınadır ve kaynak dosyadan gelen değere üstün gelir.
+_Avoid_: Manuel kayıt, override
 
 ### Arama
 
