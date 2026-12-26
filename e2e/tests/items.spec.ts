@@ -148,6 +148,32 @@ test("a Yönetici's Açıklama, unit and limit are on the public page", async ({
 	expect(problems).toEqual([]);
 });
 
+test("an item is found down the tree, and Back finds the tree as it was", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const problems: string[] = [];
+	page.on("pageerror", (error) => problems.push(error.message));
+	await logIn(page);
+
+	await page.goto("/yonetim/kalemler", { waitUntil: "networkidle" });
+	const main = page.getByRole("main");
+	for (const branch of ["Bölüm 1", "01", "01.01"]) {
+		await main
+			.getByRole("button", { name: `Altındakiler: ${branch}`, exact: true })
+			.click();
+	}
+	const horse = main.getByRole("link", { name: /0101\.21\.00\.00\.00/ });
+	await horse.click();
+	await expect(
+		main.getByRole("textbox", { name: "Açıklama", exact: true }),
+	).toBeVisible();
+
+	await page.goBack();
+	await expect(horse).toBeVisible();
+	expect(problems).toEqual([]);
+});
+
 test("the items file fills values and keeps a hand edit", async ({
 	page,
 	browser,
