@@ -7,7 +7,7 @@ Türk Gümrük Tarife Cetveli'ni (GTİP) ve ilgili vergi bilgilerini sorgulama v
 ### Tarife yapısı
 
 **Cetvel Sürümü**:
-Bir takvim yılına ait Türk Gümrük Tarife Cetveli'nin bütünü: kendi ağacı ve oranlarıyla birlikte. Yıllar arası değişiklik yeni bir sürümdür. Yayınlanmış bir sürümün ağacı, adları ve oranları değişmez; yalnızca Geçerli Sürüm'ün Açıklama, Ölçü Birimi ve Kanuni Vergi Haddi alanları düzeltilebilir.
+Bir takvim yılına ait Türk Gümrük Tarife Cetveli'nin bütünü: kendi ağacı ve oranlarıyla birlikte. Yıllar arası değişiklik yeni bir sürümdür. Yayınlanmış bir sürümün ağacı ve Kodları değişmez. Geçerli Sürüm'ün eşya adları, GV ve EMY oranları, Açıklama, Ölçü Birimi ve Kanuni Vergi Haddi Elle Düzeltme ile değiştirilebilir; Geçerli olmayan yayınlanmış sürümler salt okunurdur.
 _Avoid_: Versiyon, edition, yıl verisi
 
 **Taslak Sürüm**:
@@ -73,8 +73,12 @@ Cetvelde bir GTİP için gösterilen, 474 sayılı Kanun'la belirlenmiş yüzde.
 _Avoid_: Gümrük Vergisi, vergi oranı, resmî vergi limiti
 
 **Elle Düzeltme**:
-Yönetici'nin bir Açıklama, Ölçü Birimi ya da Kanuni Vergi Haddi değerini, boşaltmak dahil, kendisinin belirlemesi. Alan başınadır ve kaynak dosyadan gelen değere üstün gelir.
+Yönetici'nin bir eşya adını, bir Menşe Grubu'nun GV ya da EMY oranını, Açıklama, Ölçü Birimi ya da Kanuni Vergi Haddi değerini kendisinin belirlemesi (boşaltılabilen alanlarda boşaltmak dahil). Alan başınadır ve aynı Cetvel Sürümü'nde kaynak dosyadan gelen değere üstün gelir. Sonraki yılın sürümüne yalnızca Açıklama'daki Elle Düzeltme taşınır.
 _Avoid_: Manuel kayıt, override
+
+**Düzeltme Kaydı**:
+Bir Elle Düzeltme'nin kim tarafından, ne zaman yapıldığını ve alanın eski ve yeni değerini gösteren kayıt. Kaynak dosya import'u Düzeltme Kaydı oluşturmaz.
+_Avoid_: Geçmiş (Son Ziyaret ile karışır), log, versiyon
 
 ### Arama
 
