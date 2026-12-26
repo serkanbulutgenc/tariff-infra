@@ -22,7 +22,8 @@ function django(args: string[]) {
 	);
 }
 
-const shell = (code: string) => django(["python", "manage.py", "shell", "-c", code]);
+const shell = (code: string) =>
+	django(["python", "manage.py", "shell", "-c", code]);
 
 function createYonetici(email: string) {
 	const output = shell(
@@ -90,9 +91,7 @@ test("a Yönetici publishes a draft and goes back to 2026, with a fresh code eac
 	await expect(main.getByText(`${year}: Taslak`)).toBeVisible();
 	await expect(main.getByText("2026: Güncel")).toBeVisible();
 	// The current edition has nothing to publish.
-	await expect(
-		main.getByRole("button", { name: /: 2026$/ }),
-	).toHaveCount(0);
+	await expect(main.getByRole("button", { name: /: 2026$/ })).toHaveCount(0);
 
 	const dialog = page.getByRole("alertdialog");
 	const typeYear = (value: string) =>
@@ -128,9 +127,7 @@ test("a Yönetici publishes a draft and goes back to 2026, with a fresh code eac
 	await typeCode(code);
 	await dialog.getByRole("button", { name: "Yayınla", exact: true }).click();
 	await expect(dialog).toBeHidden();
-	const published = main
-		.getByRole("row")
-		.filter({ hasText: `Yayınlama ${year}` });
+	const published = main.getByRole("status", { name: `Yayınlama ${year}` });
 	await expect(published.getByText("Tamamlandı")).toBeVisible({
 		timeout: 120_000,
 	});
@@ -144,9 +141,7 @@ test("a Yönetici publishes a draft and goes back to 2026, with a fresh code eac
 	await typeCode(freshCode(secret));
 	await dialog.getByRole("button", { name: "Geri dön", exact: true }).click();
 	await expect(dialog).toBeHidden();
-	const rolledBack = main
-		.getByRole("row")
-		.filter({ hasText: "Geri dönüş 2026" });
+	const rolledBack = main.getByRole("status", { name: "Geri dönüş 2026" });
 	await expect(rolledBack.getByText("Tamamlandı")).toBeVisible({
 		timeout: 120_000,
 	});

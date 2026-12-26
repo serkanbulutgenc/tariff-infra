@@ -256,6 +256,10 @@ test("the items file fills values and keeps a hand edit", async ({
 	].join("\n");
 	await page.goto("/yonetim/tarife", { waitUntil: "networkidle" });
 	const main = page.getByRole("main");
+	await main.getByRole("tab", { name: "Yıl içi kalem bilgileri" }).click();
+	// An earlier run's file is offered first on a kept stack.
+	const another = main.getByRole("button", { name: "Başka dosya yükle" });
+	if (await another.isVisible()) await another.click();
 	await main.getByLabel("Kalem bilgileri (items.csv)").setInputFiles({
 		name: "items.csv",
 		mimeType: "text/csv",
@@ -264,9 +268,6 @@ test("the items file fills values and keeps a hand edit", async ({
 	await main.getByRole("button", { name: "Yükle", exact: true }).click();
 	await expect(main.getByText("Dosyalar yüklendi.")).toBeVisible();
 
-	await main.getByLabel("İşlem").click();
-	await page.getByRole("option", { name: "Kalem bilgileri" }).click();
-	await main.getByLabel("Yıl").fill("2026");
 	const node = async () =>
 		(await request.get(`/api/v1/nodes/${filled}/`)).json();
 
@@ -274,13 +275,9 @@ test("the items file fills values and keeps a hand edit", async ({
 	await main.getByRole("button", { name: "Dene", exact: true }).click();
 	const start = main.getByRole("button", { name: "Geçerli Sürüm'e aktar" });
 	await expect(start).toBeEnabled({ timeout: 60_000 });
-	await main
-		.getByRole("row")
-		.filter({ hasText: "Kalem bilgileri 2026, deneme" })
-		.first()
-		.getByRole("button", { name: /Raporu göster/ })
-		.click();
-	await expect(main.getByText("Elle düzeltildiği için korunan: 1")).toBeVisible();
+	await expect(
+		main.getByText("Elle düzeltildiği için korunan: 1"),
+	).toBeVisible();
 	await expect(
 		main.getByText(new RegExp(`${corrected} Ölçü Birimi: .*Karat.*Baş`)),
 	).toBeVisible();
@@ -292,9 +289,7 @@ test("the items file fills values and keeps a hand edit", async ({
 		.toBe("Birim yok");
 	await expect(
 		main
-			.getByRole("row")
-			.filter({ hasText: "Kalem bilgileri 2026, aktarma" })
-			.first()
+			.getByRole("status", { name: "Kalem bilgileri 2026, aktarma" })
 			.getByText("Tamamlandı"),
 	).toBeVisible({ timeout: 60_000 });
 
