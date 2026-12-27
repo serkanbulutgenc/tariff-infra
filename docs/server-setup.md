@@ -458,11 +458,12 @@ right (it applies on the next deploy).
 
 ## Loading tariff data
 
-`scripts/golive-setup.sh` walks through all of this from your laptop, for the
-first go-live and for each yearly import: upload, dry runs, imports, a restore
-rehearsal with the new data, publish, a hand check of the live site, and keeping
-the files off the server. Run it with the three corrected files at hand. The
-commands below are what it runs.
+For the yearly import, follow [yearly-tariff.md](yearly-tariff.md), which uses
+the panel. `scripts/golive-setup.sh`, written for the first go-live, is the SSH
+fallback: it walks through upload, dry runs, imports, a restore rehearsal,
+publish and a check of the live site from your laptop. It does not load
+`items.csv`, and its notes on the tree are about 2026. The commands below are what
+it runs.
 
 The containers are named by compose, so these need no image tags:
 
@@ -493,8 +494,9 @@ With `ADMIN_PANEL_ENABLED` on, a Yönetici does the same in Yönetim → Tarife
 işlemleri (ADR 0002), without SSH: upload the files, try (a dry run: nothing is
 written), read the report, import into the draft. Importing is offered only after
 a successful try of the same upload, kind and year; tree first, then rates.
-Publishing is not there yet. The commands above keep working and run the same
-code.
+Kalem bilgileri (`items.csv`) are imported after the tree. Publishing, and going
+back to an earlier year, ask for the year and a fresh authenticator code. The
+commands above keep working and run the same code.
 
 - The files are on the `tariff-sources` volume (`/app/sources` in `tariff-django`
   and `tariff-worker`). Nothing serves it, and nothing reads a file back. The
