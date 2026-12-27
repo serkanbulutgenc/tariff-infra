@@ -7,7 +7,7 @@ Türk Gümrük Tarife Cetveli'ni (GTİP) ve ilgili vergi bilgilerini sorgulama v
 ### Tarife yapısı
 
 **Cetvel Sürümü**:
-Bir takvim yılına ait Türk Gümrük Tarife Cetveli'nin bütünü: kendi ağacı ve oranlarıyla birlikte. Yıllar arası değişiklik yeni bir sürümdür. Yayınlanmış bir sürümün ağacı ve Kodları değişmez. Geçerli Sürüm'ün eşya adları, GV ve EMY oranları, Açıklama, Ölçü Birimi ve Kanuni Vergi Haddi Elle Düzeltme ile değiştirilebilir; Geçerli olmayan yayınlanmış sürümler salt okunurdur.
+Bir takvim yılına ait Türk Gümrük Tarife Cetveli'nin bütünü: kendi ağacı ve oranlarıyla birlikte. Yıllar arası değişiklik yeni bir sürümdür. Yayınlanmış bir sürümün ağacı ve Kodları değişmez. Geçerli Sürüm'ün eşya adları, GV ve EMY oranları, Açıklama, Ölçü Birimi, Kanuni Vergi Haddi ve Menşe Grubu üyelikleri Elle Düzeltme ile değiştirilebilir; Geçerli olmayan yayınlanmış sürümler salt okunurdur.
 _Avoid_: Versiyon, edition, yıl verisi
 
 **Taslak Sürüm**:
@@ -73,7 +73,7 @@ Cetvelde bir GTİP için gösterilen, 474 sayılı Kanun'la belirlenmiş yüzde.
 _Avoid_: Gümrük Vergisi, vergi oranı, resmî vergi limiti
 
 **Elle Düzeltme**:
-Yönetici'nin bir eşya adını, bir Menşe Grubu'nun GV ya da EMY oranını, Açıklama, Ölçü Birimi ya da Kanuni Vergi Haddi değerini kendisinin belirlemesi (boşaltılabilen alanlarda boşaltmak dahil). Alan başınadır ve aynı Cetvel Sürümü'nde kaynak dosyadan gelen değere üstün gelir. Sonraki yılın sürümüne yalnızca Açıklama'daki Elle Düzeltme taşınır.
+Yönetici'nin bir eşya adını, bir Menşe Grubu'nun GV ya da EMY oranını, bir Ülke'nin Menşe Grubu üyeliğini, Açıklama, Ölçü Birimi ya da Kanuni Vergi Haddi değerini kendisinin belirlemesi (boşaltılabilen alanlarda boşaltmak dahil). Alan başınadır ve aynı Cetvel Sürümü'nde kaynak dosyadan gelen değere üstün gelir. Sonraki yılın sürümüne yalnızca Açıklama'daki Elle Düzeltme taşınır.
 _Avoid_: Manuel kayıt, override
 
 **Düzeltme Kaydı**:
@@ -115,6 +115,10 @@ _Avoid_: VAT
 **Damga Vergisi (DV)**:
 Beyanname başına uygulanan, GTİP'ten bağımsız yükümlülük. MVP hesap toplamına dahil edilmez; yalnızca bilgi notu olarak anılır.
 _Avoid_: Stamp tax
+
+**Ülke**:
+Eşyanın menşei olabilen ve oran listelerinin ayrıca adlandırabildiği ülke ya da gümrük bölgesi (örn. Faroe Adaları, Kosova); egemen devlet olması gerekmez. Kimliği (kod, ad) yıldan yıla ortaktır; hangi Menşe Grubu'nda yer aldığı Cetvel Sürümü'ne göre belirlenir ve bir Ülke aynı listede birden çok Menşe Grubu'nda olabilir. "AB" ya da "EFTA" Ülke değil, Ülke kümelerinin adıdır.
+_Avoid_: Menşe ülkesi, devlet
 
 **Menşe Grubu**:
 Aynı gümrük vergisi oranının uygulandığı ülkeler kümesi (örn. "Diğer Ülkeler", "AB/BK"). Her Cetvel Sürümü kendi kapalı Menşe Grubu sözlüğünü taşır; "Diğer Ülkeler" her zaman vardır ve genel orandır.
