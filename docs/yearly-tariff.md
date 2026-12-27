@@ -58,7 +58,7 @@ python3 -m venv ~/.venvs/tariff && ~/.venvs/tariff/bin/pip install xlrd openpyxl
 
 | File | Builder | Ready for a new year? |
 |---|---|---|
-| `tree.json` | none | **No.** See below. |
+| `tree.json` | `python -m tools.build_tree <sources> <last tree.json> <out>` in tariff-back | Yes, if the sheets are current |
 | `rates.csv`, `groups.csv` | `fix/gen_rates.py <tree.json> <out dir>` | After edits |
 | `items.csv` | `python -m tools.extract_items <sources> <tree.json> <out>` in tariff-back | Yes |
 
@@ -66,17 +66,19 @@ python3 -m venv ~/.venvs/tariff && ~/.venvs/tariff/bin/pip install xlrd openpyxl
 
 ### The tree
 
-`fix_tree.py` does not build a tree. It repairs one existing `tariff_tree.json`
-and names the 2026 chapters it repairs (24, 95, 97, Bölüm 4). Settle where the
-`<Y>` tree comes from before the files are out.
+`build_tree` builds each Fasıl from its sheet in `… TGTC`, and takes the Bölümler,
+the Fasıllar and their names from last year's tree (for 2027,
+`fix/tariff_tree_fixed.json`). On an error it writes nothing. Do not patch its
+output: correct a copy of the sheet and run it again.
 
-`tgtc.py` can build a Fasıl's subtree from its `.xls` sheet. On the 2026 sources
-it built 98 of 99 Fasıllar (no sheet was found for 98). In 88 of them the set of
-GTİP codes matched `tariff_tree_fixed.json`, and 213 of the 15,668 shared codes
-had a different name. The hierarchy was not compared. A builder for the whole tree
-from the sheets looks possible but is not written, and these differences would
-have to be explained first. It would also need the Bölüm and Fasıl names
-(`Sections.csv`, `Chapters.csv`).
+- [ ] In its summary, read the new and gone codes, the changed names, the names
+  with a garbled sign (`£` for `≤`, `oC` for `°C`), the words it joined across
+  lines, and the sheets not named for the new year (a hint only).
+- [ ] Run the rates dry run. "Ağaçta GTİP yaprağı olmayan Kod" and "DU satırı
+  olmayan GTİP" mean a sheet lags behind the rate lists: get the current sheet of
+  that Fasıl.
+
+`fix/fix_tree.py` was the 2026 repair and is not needed for a new year.
 
 ### `gen_rates.py`: edit before running
 
@@ -92,11 +94,17 @@ have to be explained first. It would also need the Bölüm and Fasıl names
 - [ ] In the output, "codes not in tree", "duplicates" and "tree GTİP without any
   rate / without DU" must all be empty.
 
-### 2026 note: the tree and the sheets disagree
+### 2026 note: some sheets are out of date
 
-97 GTİP codes of the 2026 tree are not in the Fasıl sheets, and the sheets have
-50 that are not in the tree. So those 97 get no Ölçü Birimi or Kanuni Vergi Haddi
-from `items.csv`. At least Fasıl 95's sheet is the 2025 one (`fix_tree.py`).
+Built from the 2026 sources, 88 of 99 Fasıllar have the same codes as the 2026
+tree at every level, 85 of them in the same hierarchy (in 04, 27 and 73 the build
+follows the sheet's dashes). In 07 the sheet writes `0702.00`, so the build has
+an Alt Pozisyon `070200` where the tree has the Pozisyon `0702`; write `07.02` in
+a copy of the sheet to keep it. Fasıllar 28, 32, 38, 39, 48, 83, 84, 85, 87 and 95
+differ in their GTİPs: 97 codes of the tree are not in the sheets, and the sheets have 50 that
+are not in the tree. The 2026 `rates.csv` does not fit the built tree (679 rows
+with no code, 50 GTİPs without a rate), and those 97 codes get no Ölçü Birimi or
+Kanuni Vergi Haddi from `items.csv`.
 
 ## 4. Load, in this order
 
