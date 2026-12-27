@@ -1,11 +1,11 @@
 // Publishing and rolling back in the panel (#109). Publishing changes what every
 // spec reads, so this one runs last and alone, and leaves 2026 current.
-import { createHmac } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { expectSignedInAs } from "./helpers/account";
+import { freshCode, totp, used } from "./helpers/totp";
 
 const composeFile = fileURLToPath(
 	new URL("../../compose.local.yml", import.meta.url),
@@ -22,40 +22,8 @@ function django(args: string[]) {
 	);
 }
 
-const shell = (code: string) => django(["python", "manage.py", "shell", "-c", code]);
-
-/** The code of an authenticator app for a 30-second window (RFC 6238). */
-function totp(secret: string, counter: number) {
-	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-	let bits = "";
-	for (const char of secret.replace(/=+$/, "").toUpperCase()) {
-		bits += alphabet.indexOf(char).toString(2).padStart(5, "0");
-	}
-	const key = Buffer.from(
-		(bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)),
-	);
-	const message = Buffer.alloc(8);
-	message.writeBigUInt64BE(BigInt(counter));
-	const digest = createHmac("sha1", key).update(message).digest();
-	const offset = (digest[digest.length - 1] ?? 0) & 0x0f;
-	const value = digest.readUInt32BE(offset) & 0x7fffffff;
-	return String(value % 1_000_000).padStart(6, "0");
-}
-
-const used = new Set<string>();
-
-/** A code of a window next to this one that nothing has used yet. */
-function freshCode(secret: string) {
-	const now = Math.floor(Date.now() / 30_000);
-	for (const counter of [now + 1, now - 1, now]) {
-		const code = totp(secret, counter);
-		if (!used.has(code)) {
-			used.add(code);
-			return code;
-		}
-	}
-	throw new Error("no unused code");
-}
+const shell = (code: string) =>
+	django(["python", "manage.py", "shell", "-c", code]);
 
 function createYonetici(email: string) {
 	const output = shell(
@@ -123,9 +91,7 @@ test("a Yönetici publishes a draft and goes back to 2026, with a fresh code eac
 	await expect(main.getByText(`${year}: Taslak`)).toBeVisible();
 	await expect(main.getByText("2026: Güncel")).toBeVisible();
 	// The current edition has nothing to publish.
-	await expect(
-		main.getByRole("button", { name: /: 2026$/ }),
-	).toHaveCount(0);
+	await expect(main.getByRole("button", { name: /: 2026$/ })).toHaveCount(0);
 
 	const dialog = page.getByRole("alertdialog");
 	const typeYear = (value: string) =>
@@ -161,9 +127,7 @@ test("a Yönetici publishes a draft and goes back to 2026, with a fresh code eac
 	await typeCode(code);
 	await dialog.getByRole("button", { name: "Yayınla", exact: true }).click();
 	await expect(dialog).toBeHidden();
-	const published = main
-		.getByRole("row")
-		.filter({ hasText: `Yayınlama ${year}` });
+	const published = main.getByRole("status", { name: `Yayınlama ${year}` });
 	await expect(published.getByText("Tamamlandı")).toBeVisible({
 		timeout: 120_000,
 	});
@@ -177,9 +141,7 @@ test("a Yönetici publishes a draft and goes back to 2026, with a fresh code eac
 	await typeCode(freshCode(secret));
 	await dialog.getByRole("button", { name: "Geri dön", exact: true }).click();
 	await expect(dialog).toBeHidden();
-	const rolledBack = main
-		.getByRole("row")
-		.filter({ hasText: "Geri dönüş 2026" });
+	const rolledBack = main.getByRole("status", { name: "Geri dönüş 2026" });
 	await expect(rolledBack.getByText("Tamamlandı")).toBeVisible({
 		timeout: 120_000,
 	});

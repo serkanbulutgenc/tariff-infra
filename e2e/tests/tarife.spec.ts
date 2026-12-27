@@ -96,7 +96,10 @@ test("a Yönetici uploads, tries and imports a draft; nobody else gets in", asyn
 		main.getByRole("heading", { name: "Tarife işlemleri", level: 1 }),
 	).toBeVisible();
 
-	// Upload the three files.
+	// The year being prepared, then its three files.
+	await main.getByLabel("Yıl", { exact: true }).fill(year);
+	// The step is already this one unless an earlier run left files behind.
+	await main.getByRole("button", { name: "1. Yükle" }).click();
 	await main
 		.getByLabel("Tarife ağacı (tree.json)")
 		.setInputFiles(synthetic("tree.json"));
@@ -109,47 +112,92 @@ test("a Yönetici uploads, tries and imports a draft; nobody else gets in", asyn
 	await main.getByRole("button", { name: "Yükle", exact: true }).click();
 	await expect(main.getByText("Dosyalar yüklendi.")).toBeVisible();
 
-	// Importing is not offered before a try.
-	await main.getByLabel("Yıl").fill(year);
-	await expect(
-		main.getByRole("button", { name: "Taslağa aktar" }),
-	).toBeDisabled();
+	const step = main.locator('[aria-current="step"]');
+	const job = (name: string) => main.getByRole("status", { name });
+	const dryRun = main.getByRole("button", { name: "Dene", exact: true });
+	const importDraft = main.getByRole("button", { name: "Taslağa aktar" });
+
+	// Only the tree's step is shown, and importing is not offered before a try.
+	await expect(step).toHaveText(/Tarife ağacı/);
+	await expect(dryRun).toBeVisible();
+	await expect(importDraft).toHaveCount(0);
 
 	// The try writes nothing and has a report.
-	await main.getByRole("button", { name: "Dene", exact: true }).click();
-	const tried = main.getByRole("row").filter({ hasText: "deneme" }).first();
-	await expect(tried.getByText("Tamamlandı")).toBeVisible({ timeout: 90_000 });
-	await tried.getByRole("button", { name: /Raporu göster/ }).click();
+	await dryRun.click();
+	await expect(
+		job("Tarife ağacı 2028, deneme").getByText("Tamamlandı"),
+	).toBeVisible({ timeout: 90_000 });
 	await expect(main.getByText("hiçbir şey yazılmadı")).toBeVisible();
 	expect(editionCount()).toBe("0");
 
-	// The import takes a dump first and writes the draft.
-	await main.getByRole("button", { name: "Taslağa aktar" }).click();
-	const imported = main.getByRole("row").filter({ hasText: "aktarma" }).first();
-	await expect(imported.getByText("Tamamlandı")).toBeVisible({
+	// Going to look at the upload step and back does not pin the screen there.
+	await main.getByRole("button", { name: "Başka dosya yükle" }).click();
+	await main.getByRole("button", { name: "2. Tarife ağacı" }).click();
+
+	// The import writes the draft and leads on to the rates.
+	await importDraft.click();
+	await expect(main.getByText("Aktarıldı: Tarife ağacı 2028")).toBeVisible({
 		timeout: 90_000,
 	});
-	await expect(imported.getByText(/Döküm: before-2028-tree-/)).toBeVisible();
+	await expect(step).toHaveText(/Oranlar/);
 	expect(editionCount()).toBe("1");
 	await expect(main.getByText(`${year}: Taslak`)).toBeVisible();
 
+	// The rates and their groups are only taken together.
+	const uploadPair = async (rates: ReturnType<typeof synthetic>) => {
+		await main.getByLabel("Oranlar (rates.csv)").setInputFiles(rates);
+		await main
+			.getByLabel("Menşe Grupları (groups.csv)")
+			.setInputFiles(synthetic("groups.csv"));
+		await main.getByRole("button", { name: "Yükle", exact: true }).click();
+	};
+	await main.getByRole("button", { name: "Başka dosya yükle" }).click();
+	await main
+		.getByLabel("Oranlar (rates.csv)")
+		.setInputFiles(synthetic("rates.csv"));
+	await main.getByRole("button", { name: "Yükle", exact: true }).click();
+	await expect(
+		main.getByText("rates.csv ve groups.csv birlikte yüklenmeli."),
+	).toBeVisible();
+
+	// A refused file says so in the step, and another one takes its place.
+	await uploadPair({
+		...synthetic("rates.csv"),
+		buffer: Buffer.from(
+			"code,group,calculable,rate,raw,emy_rate\n999999999999,DU,true,1,,\n",
+		),
+	});
+	await dryRun.click();
+	await expect(job("Oranlar 2028, deneme").getByText("Başarısız")).toBeVisible({
+		timeout: 90_000,
+	});
+	await expect(importDraft).toHaveCount(0);
+	await main.getByRole("button", { name: "Başka dosya yükle" }).click();
+	await uploadPair(synthetic("rates.csv"));
+
 	// Then the rates, the same way.
-	await main.getByLabel("İşlem").click();
-	await page.getByRole("option", { name: "Oranlar" }).click();
-	await main.getByRole("button", { name: "Dene", exact: true }).click();
+	await dryRun.click();
+	await expect(job("Oranlar 2028, deneme").getByText("Tamamlandı")).toBeVisible(
+		{
+			timeout: 90_000,
+		},
+	);
+	await importDraft.click();
+	await expect(main.getByText("Aktarıldı: Oranlar 2028")).toBeVisible({
+		timeout: 90_000,
+	});
+	await expect(step).toHaveText(/Yayınla/);
 	await expect(
-		main
-			.getByRole("row")
-			.filter({ hasText: "Oranlar 2028, deneme" })
-			.getByText("Tamamlandı"),
-	).toBeVisible({ timeout: 90_000 });
-	await main.getByRole("button", { name: "Taslağa aktar" }).click();
-	await expect(
-		main
-			.getByRole("row")
-			.filter({ hasText: "Oranlar 2028, aktarma" })
-			.getByText("Tamamlandı"),
-	).toBeVisible({ timeout: 90_000 });
+		main.getByRole("button", { name: `Yayınla: ${year}` }),
+	).toHaveCount(1);
+
+	// The history keeps the jobs; an import took a dump first.
+	await main.getByText("Geçmiş: yüklemeler ve işler").click();
+	const imported = main
+		.getByRole("row")
+		.filter({ hasText: "Tarife ağacı 2028, aktarma" })
+		.first();
+	await expect(imported.getByText(/Döküm: before-2028-tree-/)).toBeVisible();
 
 	const { violations } = await new AxeBuilder({ page })
 		.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])

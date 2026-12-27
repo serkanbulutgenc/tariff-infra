@@ -7,7 +7,7 @@ Türk Gümrük Tarife Cetveli'ni (GTİP) ve ilgili vergi bilgilerini sorgulama v
 ### Tarife yapısı
 
 **Cetvel Sürümü**:
-Bir takvim yılına ait Türk Gümrük Tarife Cetveli'nin bütünü: kendi ağacı ve oranlarıyla birlikte. Yıllar arası değişiklik yeni bir sürümdür; eski sürüm değişmez.
+Bir takvim yılına ait Türk Gümrük Tarife Cetveli'nin bütünü: kendi ağacı ve oranlarıyla birlikte. Yıllar arası değişiklik yeni bir sürümdür. Yayınlanmış bir sürümün ağacı ve Kodları değişmez. Geçerli Sürüm'ün eşya adları, GV ve EMY oranları, Açıklama, Ölçü Birimi, Kanuni Vergi Haddi ve Menşe Grubu üyelikleri Elle Düzeltme ile değiştirilebilir; Geçerli olmayan yayınlanmış sürümler salt okunurdur.
 _Avoid_: Versiyon, edition, yıl verisi
 
 **Taslak Sürüm**:
@@ -62,6 +62,28 @@ _Avoid_: Numara, kod numarası
 Gümrük ve Ticaret Bakanlığı'nın belirli bir eşyanın tarife sınıflandırmasını belirleyen resmî kararı; BTB numarasıyla tanımlanır (örn. `TR350000260084`) ve bir ya da birden çok GTİP'e atıf yapar. Hiçbir Cetvel Sürümü'ne ait değildir; yalnızca atıf yaptığı tam Kod'un sayfasında gösterilir, üst Kodlarda toplanmaz.
 _Avoid_: RTI (yalnızca İngilizce karşılığı olarak anılır), bağlayıcı karar, tarife kararı
 
+### Kalem bilgileri
+
+**Açıklama**:
+Bir Bölüm'e ya da Kodlu Düğüm'e ilişkin, eşya adından ayrı, biçimlendirilmiş açıklayıcı metin. Bölüm ve Fasıl'da başlangıç içeriği resmî Bölüm ve Fasıl notlarıdır.
+_Avoid_: Eşya adı, eşya tanımı (cetveldeki addır), Yazı
+
+**Ölçü Birimi**:
+Bir GTİP'teki eşyanın miktarının ifade edildiği birim (örn. Adet, m2, Çift); kapalı bir listeden gelir. Bir GTİP'in en çok bir Ölçü Birimi vardır. "Birim yok" (cetveldeki `-`) bilinen bir değerdir; henüz doldurulmamış olmakla aynı şey değildir.
+_Avoid_: Ölçü limiti, birim
+
+**Kanuni Vergi Haddi**:
+Cetvelde bir GTİP için gösterilen, 474 sayılı Kanun'la belirlenmiş yüzde. Bilgi amaçlıdır; uygulanan vergi değildir ve hesaplamaya girmez.
+_Avoid_: Gümrük Vergisi, vergi oranı, resmî vergi limiti
+
+**Elle Düzeltme**:
+Yönetici'nin bir eşya adını, bir Menşe Grubu'nun GV ya da EMY oranını, bir Ülke'nin Menşe Grubu üyeliğini, Açıklama, Ölçü Birimi ya da Kanuni Vergi Haddi değerini kendisinin belirlemesi (boşaltılabilen alanlarda boşaltmak dahil). Alan başınadır ve aynı Cetvel Sürümü'nde kaynak dosyadan gelen değere üstün gelir. Sonraki yılın sürümüne yalnızca Açıklama'daki Elle Düzeltme taşınır.
+_Avoid_: Manuel kayıt, override
+
+**Düzeltme Kaydı**:
+Bir Elle Düzeltme'nin kim tarafından, ne zaman yapıldığını ve alanın eski ve yeni değerini gösteren kayıt. Kaynak dosya import'u Düzeltme Kaydı oluşturmaz.
+_Avoid_: Geçmiş (Son Ziyaret ile karışır), log, versiyon
+
 ### Arama
 
 **Arama**:
@@ -97,6 +119,10 @@ _Avoid_: VAT
 **Damga Vergisi (DV)**:
 Beyanname başına uygulanan, GTİP'ten bağımsız yükümlülük. MVP hesap toplamına dahil edilmez; yalnızca bilgi notu olarak anılır.
 _Avoid_: Stamp tax
+
+**Ülke**:
+Eşyanın menşei olabilen ve oran listelerinin ayrıca adlandırabildiği ülke ya da gümrük bölgesi (örn. Faroe Adaları, Kosova); egemen devlet olması gerekmez. Kimliği (kod, ad) yıldan yıla ortaktır; hangi Menşe Grubu'nda yer aldığı Cetvel Sürümü'ne göre belirlenir ve bir Ülke aynı listede birden çok Menşe Grubu'nda olabilir. "AB" ya da "EFTA" Ülke değil, Ülke kümelerinin adıdır.
+_Avoid_: Menşe ülkesi, devlet
 
 **Menşe Grubu**:
 Aynı gümrük vergisi oranının uygulandığı ülkeler kümesi (örn. "Diğer Ülkeler", "AB/BK"). Her Cetvel Sürümü kendi kapalı Menşe Grubu sözlüğünü taşır; "Diğer Ülkeler" her zaman vardır ve genel orandır.

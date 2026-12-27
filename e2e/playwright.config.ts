@@ -17,14 +17,23 @@ export default defineConfig({
 				"membership-off.spec.ts",
 				"new-edition.spec.ts",
 				"publish.spec.ts",
+				"items.spec.ts",
 			],
+			use: { ...devices["Desktop Chrome"] },
+		},
+		// Writes into the current edition, and runs panel jobs as tarife.spec does:
+		// the server takes one at a time.
+		{
+			name: "items",
+			testMatch: "items.spec.ts",
+			dependencies: ["chromium"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		// Takes search down, so nothing else may run beside it.
 		{
 			name: "outage",
 			testMatch: "outage.spec.ts",
-			dependencies: ["chromium"],
+			dependencies: ["items"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		// Restarts the apps with membership off, after everything else.
