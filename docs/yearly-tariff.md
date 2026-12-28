@@ -9,7 +9,7 @@ işlemleri, ADR 0002). `<Y>` is the new year. Server details are in
 - [ ] **Restore rehearsal** on the newest data, on the server:
 
   ```sh
-  cd ~/tariff-infra
+  cd ~/services/tariff-infra
   ./scripts/backup.sh
   ./scripts/restore.sh <BACKUP_DIR>/nightly-<UTC time>.dump
   docker exec tariff-tariff-postgres-1 psql -U tariff -d tariff_restore -c 'select count(*) from tariff_node'
@@ -27,13 +27,19 @@ işlemleri, ADR 0002). `<Y>` is the new year. Server details are in
 - [ ] **Dispatch token**: find the expiry of `tariff-infra-dispatch` (GitHub →
   Settings → Developer settings), put it in the calendar a week early, and renew
   it in the `TARIFF_INFRA_DISPATCH_TOKEN` secret of tariff-back and tariff-front.
-- [ ] List this year's hand edits of names, rates, Ölçü Birimi, Kanuni Vergi
-  Haddi and Ülke memberships. They do **not** carry to `<Y>`; only Açıklama edits do. The panel shows
-  history item by item only, so ask the database, on the server:
+- [ ] Save this year's hand edits of names, rates, Ölçü Birimi, Kanuni Vergi
+  Haddi and Ülke memberships. They do **not** carry to `<Y>`; only Açıklama edits
+  do. On the server:
 
   ```sh
-  docker exec tariff-tariff-postgres-1 psql -U tariff -d tariff -c "select c.code, c.section_no, c.field, c.group_code, c.country, c.old, c.new from tariff_correction c join tariff_edition e on e.id = c.edition_id where e.year = <Y - 1> and c.field <> 'description' order by 1, 2, 3, c.created_at"
+  ~/services/tariff-infra/scripts/save-hand-edits.sh <Y - 1>
   ```
+
+  Copy the two files in `~/tariff/hand-edits` off the server. `…-net.csv` lists
+  what to check against the `<Y>` sources after the import: redo only what is
+  still wrong, since the new lists may have changed it. Open it with the code
+  column as text, or the leading zeros are lost. Run it **again just before
+  publishing**, to catch later edits.
 
 ## 2. Collect the sources
 
