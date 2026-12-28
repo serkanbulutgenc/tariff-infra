@@ -71,5 +71,5 @@ if [[ -z $counts ]]; then
   echo "save-hand-edits: nothing to check for $year"
 else
   echo "save-hand-edits: values to check, by field:"
-  sed 's/^/  /' <<<"$counts"
+  printf '  %s\n' "${counts//$'\n'/$'\n'  }"
 fi
