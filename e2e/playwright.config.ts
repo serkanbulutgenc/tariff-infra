@@ -18,6 +18,7 @@ export default defineConfig({
 				"new-edition.spec.ts",
 				"publish.spec.ts",
 				"items.spec.ts",
+				"ulke.spec.ts",
 			],
 			use: { ...devices["Desktop Chrome"] },
 		},
@@ -29,11 +30,19 @@ export default defineConfig({
 			dependencies: ["chromium"],
 			use: { ...devices["Desktop Chrome"] },
 		},
+		// Gives the current edition an Ülke membership, which changes its GTİP
+		// pages, and takes it away again.
+		{
+			name: "ulke",
+			testMatch: "ulke.spec.ts",
+			dependencies: ["items"],
+			use: { ...devices["Desktop Chrome"] },
+		},
 		// Takes search down, so nothing else may run beside it.
 		{
 			name: "outage",
 			testMatch: "outage.spec.ts",
-			dependencies: ["items"],
+			dependencies: ["ulke"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		// Restarts the apps with membership off, after everything else.

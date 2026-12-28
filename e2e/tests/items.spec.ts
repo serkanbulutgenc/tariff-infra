@@ -1,34 +1,14 @@
 // Editing items in the panel (#167, #172): a Yönetici's edit reaches the public
 // page, and the items file fills values without replacing one edited by hand.
 // All write into 2026 itself; a name or rate is put back afterwards.
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { expectSignedInAs } from "./helpers/account";
-import { freshCode, totp, used } from "./helpers/totp";
+import { expect, type Page, test } from "@playwright/test";
+import { asVisitor, logIn, shell } from "./helpers/panel";
+import { freshCode } from "./helpers/totp";
 
-const composeFile = fileURLToPath(
-	new URL("../../compose.local.yml", import.meta.url),
-);
-const password = "uzun-ve-ozgun-parola-42";
 const edited = "010900000000";
 const corrected = "100111000000";
 const filled = "010210000011";
 const section = 15;
-
-function shell(script: string) {
-	return execFileSync(
-		"docker",
-		["compose", "-f", composeFile, "exec", "-T", "django"].concat([
-			"python",
-			"manage.py",
-			"shell",
-			"-c",
-			script,
-		]),
-		{ encoding: "utf8" },
-	);
-}
 
 /** Empties the items of this spec, hand edits too: a kept stack has old ones. */
 const reset = () =>
@@ -48,34 +28,6 @@ const reset = () =>
 			"items.mark_changed(edition)",
 	);
 
-/** A new staff Hesap with an authenticator app, signed in; returns its secret. */
-async function logIn(page: Page) {
-	const email = `kalem-${Date.now()}@example.com`;
-	const output = shell(
-		"from allauth.account.models import EmailAddress\n" +
-			"from allauth.mfa.totp.internal import auth\n" +
-			"from django.contrib.auth import get_user_model\n" +
-			`user = get_user_model().objects.create_user("${email}", "${email}", "${password}", is_staff=True)\n` +
-			`EmailAddress.objects.create(user=user, email="${email}", verified=True, primary=True)\n` +
-			"secret = auth.generate_totp_secret()\n" +
-			"auth.TOTP.activate(user, secret)\n" +
-			'print("secret=" + secret)',
-	);
-	const secret = /secret=([A-Z2-7]+)/.exec(output)?.[1];
-	if (!secret) throw new Error(`no secret in: ${output}`);
-	await page.goto("/giris", { waitUntil: "networkidle" });
-	const main = page.getByRole("main");
-	await main.getByLabel("E-posta").fill(email);
-	await main.getByLabel("Parola").fill(password);
-	await main.getByRole("button", { name: "Giriş yap" }).click();
-	const code = totp(secret, Math.floor(Date.now() / 30_000));
-	used.add(code);
-	await main.getByLabel("Doğrulama kodu").fill(code);
-	await main.getByRole("button", { name: "Doğrula" }).click();
-	await expectSignedInAs(page, email);
-	return secret;
-}
-
 /** Opens one item of 2026 in the panel. */
 async function openItem(page: Page, code: string) {
 	await page.goto(`/yonetim/kalemler/2026/${code}`, {
@@ -94,19 +46,6 @@ async function save(page: Page) {
 	await expect(main.getByText("Kaydedildi.")).toBeVisible();
 }
 
-/** What a Ziyaretçi sees: a browser of its own, so nothing is cached. */
-async function asVisitor(
-	browser: Browser,
-	path: string,
-	check: (page: Page) => Promise<void>,
-) {
-	const context = await browser.newContext();
-	const page = await context.newPage();
-	await page.goto(path);
-	await check(page);
-	await context.close();
-}
-
 const description = (page: Page) =>
 	page.getByRole("region", { name: "Açıklama" });
 const facts = (page: Page) =>
@@ -122,7 +61,7 @@ test("a Yönetici's Açıklama, unit and limit are on the public page", async ({
 	test.setTimeout(90_000);
 	const problems: string[] = [];
 	page.on("pageerror", (error) => problems.push(error.message));
-	await logIn(page);
+	await logIn(page, "kalem");
 
 	// Found by its Kod.
 	await page.goto("/yonetim", { waitUntil: "networkidle" });
@@ -163,7 +102,7 @@ test("an item is found down the tree, and Back finds the tree as it was", async 
 	test.setTimeout(90_000);
 	const problems: string[] = [];
 	page.on("pageerror", (error) => problems.push(error.message));
-	await logIn(page);
+	await logIn(page, "kalem");
 
 	await page.goto("/yonetim/kalemler", { waitUntil: "networkidle" });
 	const main = page.getByRole("main");
@@ -191,7 +130,7 @@ test("a new name and rate of the Geçerli Sürüm need a code, then are public",
 	test.setTimeout(120_000);
 	const problems: string[] = [];
 	page.on("pageerror", (error) => problems.push(error.message));
-	const secret = await logIn(page);
+	const secret = await logIn(page, "kalem");
 	await openItem(page, filled);
 	const main = page.getByRole("main");
 	const save = main.getByRole("button", { name: "Kaydet", exact: true });
@@ -241,7 +180,7 @@ test("the items file fills values and keeps a hand edit", async ({
 	test.setTimeout(180_000);
 	const problems: string[] = [];
 	page.on("pageerror", (error) => problems.push(error.message));
-	await logIn(page);
+	await logIn(page, "kalem");
 
 	// Only the unit of this one is edited by hand.
 	await openItem(page, corrected);
