@@ -44,7 +44,8 @@ function load() {
 
 const rates = (page: Page) =>
 	page.getByRole("table", { name: "Gümrük Vergisi oranları" });
-const picker = (page: Page) => page.getByRole("button", { name: "Ülke seçin" });
+/** The picker's button: "Ülke" and then the choice, or "Ülke seçin". */
+const picker = (page: Page) => page.getByRole("button", { name: /^Ülke / });
 /** The names of the groups the chosen Ülke highlights, top to bottom. */
 const highlighted = (page: Page) =>
 	rates(page)
@@ -197,10 +198,7 @@ test("a members.csv uploaded in the panel reaches the public page", async ({
 		browser,
 		`/tarife/${threeGroups}?ulke=MY`,
 		async (visitor) => {
-			await expect(picker(visitor)).toHaveCount(0);
-			await expect(
-				visitor.getByRole("button", { name: "Ülke Malezya" }),
-			).toBeVisible();
+			await expect(picker(visitor)).toHaveAccessibleName("Ülke Malezya");
 			await expect(highlighted(visitor)).toHaveText([eu, leastDeveloped]);
 		},
 	);
