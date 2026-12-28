@@ -7,6 +7,6 @@ Ziyaretçi GTİP sayfasında bir Ülke seçip o ülkeyi kapsayan sütunları gö
 - Bir Ülke bir GTİP'te birden çok Menşe Grubu'na girebilir (örn. Malezya: MLZ, TPS-OIC, D-8). Hepsi gösterilir; hangisinin uygulanacağına dair kural bulunmadığından en düşüğü seçilmez.
 - `DÜ` kuralı GTİP başınadır: Ülke'nin gruplarından hiçbirinin o GTİP'te oran satırı yoksa `DÜ` gösterilir; `DÜ`'nün üye listesi yoktur.
 - Üyelik verisi yüklenmemiş Sürüm'de ülke seçici gösterilmez.
-- GTİP'te oranı olup üyesi boş bir grup varsa (örn. ÖTDÜ) sayfa bu grubun üyelerinin bilinmediğini söyler.
+- GTİP'te oranı olup üyesi boş bir grup varsa (örn. ÖTDÜ: EK-1'de bu gruba ülke yazılmamıştır) sayfa bu grup için listelenmiş ülke olmadığını söyler.
 - [0002](0002-tarife-islemleri-panelden.md) gereği üyelik dosyası panelden de yüklenebilir (yıllık adımlarda ve yalnızca üyelik olarak); komutlar da kalır.
 - Dipnotlar ve EK-1 sektör istisnaları kurala çevrilmez: dipnotlu satır kaynak metnini gösterir, istisna üyeliğin notu olur.
