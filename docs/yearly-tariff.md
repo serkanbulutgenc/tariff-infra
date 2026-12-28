@@ -102,13 +102,14 @@ output: correct a copy of the sheet and run it again.
 `members.csv` says which Ülke is in which Menşe Grubu (ADR 0007). Nothing carries
 over from last year, hand edits included. `gen_rates.py` stops on a country name
 it does not know: add the name, spelled as the source writes it, to `NAMES` with
-its code from tariff-back's `apps/tariff/countries.csv`. It cannot notice the rest,
-so check each of these against the `<Y>` sources:
+its code from tariff-back's `apps/tariff/countries.csv`. It does not notice every
+change in the sources, so check each of these against the `<Y>` sources:
 
 - [ ] **Kısaltmalar**: the TPS-OIC, D-8 and list II industry column "1" country
   lists, and what each column number means. D-8 names Egypt only to leave it out.
 - [ ] **Column headers** of lists I–IV: the groups that pool several countries are
-  written into `membership()`, not read from the sheets.
+  written into `membership()`, not read from the sheets. When the script stops on
+  such a header, update `membership()` as well as `CHECK`.
 - [ ] **EK-1**: all three tables (GYÜ, ÖTDÜ, EAGÜ), both country columns, and the
   footnote. Excluded sectors become the member's note.
 - [ ] **EU members**: `EU` in the script against the
