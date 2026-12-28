@@ -27,22 +27,24 @@ işlemleri, ADR 0002). `<Y>` is the new year. Server details are in
 - [ ] **Dispatch token**: find the expiry of `tariff-infra-dispatch` (GitHub →
   Settings → Developer settings), put it in the calendar a week early, and renew
   it in the `TARIFF_INFRA_DISPATCH_TOKEN` secret of tariff-back and tariff-front.
-- [ ] List this year's hand edits of names, rates, Ölçü Birimi and Kanuni Vergi
-  Haddi. They do **not** carry to `<Y>`; only Açıklama edits do. The panel shows
+- [ ] List this year's hand edits of names, rates, Ölçü Birimi, Kanuni Vergi
+  Haddi and Ülke memberships. They do **not** carry to `<Y>`; only Açıklama edits do. The panel shows
   history item by item only, so ask the database, on the server:
 
   ```sh
-  docker exec tariff-tariff-postgres-1 psql -U tariff -d tariff -c "select c.code, c.section_no, c.field, c.group_code, c.old, c.new from tariff_correction c join tariff_edition e on e.id = c.edition_id where e.year = <Y - 1> and c.field <> 'description' order by 1, 2, 3, c.created_at"
+  docker exec tariff-tariff-postgres-1 psql -U tariff -d tariff -c "select c.code, c.section_no, c.field, c.group_code, c.country, c.old, c.new from tariff_correction c join tariff_edition e on e.id = c.edition_id where e.year = <Y - 1> and c.field <> 'description' order by 1, 2, 3, c.created_at"
   ```
 
 ## 2. Collect the sources
 
 - [ ] TGTC sheets, one per Fasıl, in `"<Y> TGTC"`
 - [ ] Fasıl notes, in `"<Y> FASIL NOTLARI"`
-- [ ] İthalat Rejimi Kararı lists I–IV and "İçindekiler ve Kısaltmalar"
+- [ ] İthalat Rejimi Kararı lists I–IV, "İçindekiler ve Kısaltmalar" and EK-1
+  (GTS countries). The Ministry publishes them as one zip, "Ekler için
+  tıklayınız", on its consolidated İthalat Rejimi Kararı page at ticaret.gov.tr
 - [ ] Check that each file is really the `<Y>` edition (see the 2026 note below)
 
-## 3. Build the four files
+## 3. Build the files
 
 Put the `<Y>` source folders under a new parent folder, apart from last year's.
 `extract_items` needs exactly one `… TGTC` and one `… FASIL NOTLARI` folder in it,
@@ -59,7 +61,7 @@ python3 -m venv ~/.venvs/tariff && ~/.venvs/tariff/bin/pip install xlrd openpyxl
 | File | Builder | Ready for a new year? |
 |---|---|---|
 | `tree.json` | `python -m tools.build_tree <sources> <last tree.json> <out>` in tariff-back | Yes, if the sheets are current |
-| `rates.csv`, `groups.csv` | `fix/gen_rates.py <tree.json> <out dir>` | After edits |
+| `rates.csv`, `groups.csv`, `members.csv` | `fix/gen_rates.py <tree.json> <out dir>` | After edits |
 | `items.csv` | `python -m tools.extract_items <sources> <tree.json> <out>` in tariff-back | Yes |
 
 `fix/` is `~/Documents/TariffApp/fix/`. It is in no repository.
@@ -84,7 +86,8 @@ output: correct a copy of the sheet and run it again.
 
 - [ ] `BASE` (the folder of the lists), and the list file names (I, II 04-24, III,
   IV)
-- [ ] `GROUPS`: a new country or agreement column needs a new group
+- [ ] `GROUPS`: a new country or agreement column needs a new group, and its
+  members in `membership()`
 - [ ] In `tgtc.py`, `TGTC` (the sheets folder), if it is used
 - [ ] Column layouts (`I_COLS`, `II_AGRI`, `II_IND`, `III`, `IV`, `IV_EMY`) against
   the new sheets' headers. Only some columns are checked by the script, so a new
@@ -93,6 +96,27 @@ output: correct a copy of the sheet and run it again.
   "sayılı" with a small s is skipped.
 - [ ] In the output, "codes not in tree", "duplicates" and "tree GTİP without any
   rate / without DU" must all be empty.
+
+### Check the membership
+
+`members.csv` says which Ülke is in which Menşe Grubu (ADR 0007). Nothing carries
+over from last year, hand edits included. `gen_rates.py` stops on a country name
+it does not know: add the name, spelled as the source writes it, to `NAMES` with
+its code from tariff-back's `apps/tariff/countries.csv`. It cannot notice the rest,
+so check each of these against the `<Y>` sources:
+
+- [ ] **Kısaltmalar**: the TPS-OIC, D-8 and list II industry column "1" country
+  lists, and what each column number means. D-8 names Egypt only to leave it out.
+- [ ] **Column headers** of lists I–IV: the groups that pool several countries are
+  written into `membership()`, not read from the sheets.
+- [ ] **EK-1**: all three tables (GYÜ, ÖTDÜ, EAGÜ), both country columns, and the
+  footnote. Excluded sectors become the member's note.
+- [ ] **EU members**: `EU` in the script against the
+  [official list](https://european-union.europa.eu/principles-countries-history/eu-countries_en)
+  (two pages), and `EFTA` against the Kısaltmalar.
+- [ ] Explain every group reported with no members. In 2026 only `OTDU` has none:
+  EK-1's ÖTDÜ table is empty.
+- [ ] Compare the member count of each group with last year's.
 
 ### 2026 note: some sheets are out of date
 
@@ -110,9 +134,11 @@ Kanuni Vergi Haddi from `items.csv`.
 
 Read each dry run's report before importing. Do not deploy while a job runs.
 
-- [ ] Upload all four files (`rates.csv` and `groups.csv` together)
+- [ ] Upload all five files (`rates.csv`, `groups.csv` and `members.csv` together)
 - [ ] Tarife ağacı: Dene, then Taslağa aktar
-- [ ] Oranlar: Dene, then Taslağa aktar
+- [ ] Oranlar: Dene, then Taslağa aktar. This also loads `members.csv`; read the
+  member count per group. To load the membership alone later, use the "Üyelik
+  yükleme" tab
 - [ ] Kalem bilgileri: Dene, then Taslağa aktar. It is inside the Yayınla step,
   below the publish button: do it **before** publishing. Importing the tree again
   means importing the rates and items again.
@@ -129,6 +155,6 @@ Publishing makes `<Y>` public at once.
 
 ## 6. After
 
-- [ ] Keep the four files, their sources and the `fix/` scripts somewhere outside
+- [ ] Keep the five files, their sources and the `fix/` scripts somewhere outside
   the laptop and the server
 - [ ] Delete the uploads in the panel
