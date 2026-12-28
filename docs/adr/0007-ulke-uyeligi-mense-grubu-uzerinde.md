@@ -10,3 +10,4 @@ Ziyaretçi GTİP sayfasında bir Ülke seçip o ülkeyi kapsayan sütunları gö
 - GTİP'te oranı olup üyesi boş bir grup varsa (örn. ÖTDÜ: EK-1'de bu gruba ülke yazılmamıştır) sayfa bu grup için listelenmiş ülke olmadığını söyler.
 - [0002](0002-tarife-islemleri-panelden.md) gereği üyelik dosyası panelden de yüklenebilir (yıllık adımlarda ve yalnızca üyelik olarak); komutlar da kalır.
 - Dipnotlar ve EK-1 sektör istisnaları kurala çevrilmez: dipnotlu satır kaynak metnini gösterir, istisna üyeliğin notu olur.
+- Hesaplayıcıda Menşe Grubu yerine Ülke seçilir; hesap yine bir Menşe Grubu ile yapılır. Ülke'nin hesaplanabilir tek grubu kendiliğinden kullanılır, birden çoksa Ziyaretçi seçer. `DÜ` yalnızca Ziyaretçi'nin seçebileceği bir alternatiftir; Ülke hiçbir grupta değilse kendiliğinden kullanılır. Hesaplanamayan bir gruptan `DÜ`'ye geçilmez.
