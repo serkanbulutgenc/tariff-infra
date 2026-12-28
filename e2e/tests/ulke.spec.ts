@@ -96,6 +96,113 @@ test("a Ziyaretçi picks an Ülke and sees every group it is in", async ({
 	expect(problems).toEqual([]);
 });
 
+/** The calculation tab's parts. */
+const calculator = (page: Page) => page.locator("#hesap");
+const group = (page: Page) => page.getByLabel("Menşe Grubu");
+const cif = (page: Page) => page.getByLabel("CIF değeri (TL)");
+const result = (page: Page) =>
+	page.getByRole("region", { name: "Hesap sonucu" });
+const duty = (page: Page) =>
+	result(page)
+		.getByRole("row")
+		.filter({
+			has: page.getByRole("rowheader", {
+				name: "Gümrük Vergisi",
+				exact: true,
+			}),
+		});
+
+/** The duty's amount cell, whole: "0,00 TL" is also the end of "100,00 TL". */
+const amount = (page: Page, text: string) =>
+	duty(page).getByRole("cell", { name: text, exact: true });
+
+async function pick(page: Page, name: string) {
+	await picker(page).click();
+	await page
+		.getByRole("dialog")
+		.getByRole("option", { name, exact: true })
+		.click();
+}
+
+test("a Ziyaretçi calculates by Ülke", async ({ page }) => {
+	test.setTimeout(60_000);
+	const problems: string[] = [];
+	page.on("pageerror", (error) => problems.push(error.message));
+	load();
+
+	await page.goto(`/tarife/${threeGroups}`, { waitUntil: "networkidle" });
+	await page.getByRole("tab", { name: "Vergi hesabı" }).click();
+	await expect(group(page)).toHaveCount(0);
+	await expect(calculator(page)).toContainText(
+		"Genel oran (Diğer Ülkeler) kullanılıyor.",
+	);
+
+	// Typed and not submitted: an Ülke change keeps it, and the tab.
+	await cif(page).fill("1000");
+	await pick(page, "Malezya");
+	await expect(page).toHaveURL(/\?ulke=MY/);
+	await expect(cif(page)).toHaveValue("1000");
+	// Two groups have it: none is chosen for the visitor.
+	await expect(group(page)).toHaveValue("");
+	await expect(group(page).locator("option")).toHaveText([
+		"Menşe Grubu seçin",
+		"AB/BK",
+		leastDeveloped,
+		"Diğer Ülkeler (genel oran)",
+	]);
+	await expect(calculator(page).getByRole("status")).toContainText(
+		"sentetik üyelik notu",
+	);
+	await group(page).selectOption("DU");
+	await page.getByRole("button", { name: "Hesapla" }).click();
+	await expect(amount(page, "100,00 TL")).toBeVisible();
+
+	// One group has it: selected, and the result follows.
+	await pick(page, "Almanya");
+	await expect(page).not.toHaveURL(/grup=/);
+	await expect(group(page)).toHaveValue("AB");
+	await expect(amount(page, "0,00 TL")).toBeVisible();
+	await expect(cif(page)).toHaveValue("1000");
+
+	// The rates tab's picker drops the calculator's group too.
+	await group(page).selectOption("DU");
+	await page.getByRole("button", { name: "Hesapla" }).click();
+	await expect(page).toHaveURL(/grup=DU/);
+	await page.getByRole("tab", { name: "Oranlar" }).click();
+	await pick(page, "Malezya");
+	await expect(page).not.toHaveURL(/grup=/);
+	await page.getByRole("tab", { name: "Vergi hesabı" }).click();
+	await expect(group(page)).toHaveValue("");
+	await expect(result(page)).toHaveCount(0);
+	expect(problems).toEqual([]);
+});
+
+test("a shared link calculates by Ülke on the server", async ({ browser }) => {
+	load();
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const page = await context.newPage();
+
+	await page.goto(`/tarife/${threeGroups}?ulke=DE&cif=1000`);
+	await expect(group(page)).toHaveValue("AB");
+	await expect(amount(page, "0,00 TL")).toBeVisible();
+
+	// Its group cannot be calculated: no switch to DÜ.
+	await page.goto("/tarife/010130000000?ulke=BD&cif=1000");
+	await expect(calculator(page).getByRole("status")).toContainText("T1 + 5");
+	await expect(group(page)).toHaveValue("");
+	await expect(result(page)).toHaveCount(0);
+
+	// A link from before the Ülke keeps its group, also when submitted again.
+	await page.goto(`/tarife/${threeGroups}?grup=AB&cif=1000`);
+	await expect(calculator(page)).toContainText(
+		"Kullanılan Menşe Grubu: AB/BK",
+	);
+	await page.getByRole("button", { name: "Hesapla" }).click();
+	await expect(page).toHaveURL(/grup=AB/);
+	await expect(amount(page, "0,00 TL")).toBeVisible();
+	await context.close();
+});
+
 test("a Yönetici's membership edit is on the public page", async ({
 	page,
 	browser,
