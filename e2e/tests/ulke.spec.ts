@@ -45,7 +45,7 @@ function load() {
 const rates = (page: Page) =>
 	page.getByRole("table", { name: "Gümrük Vergisi oranları" });
 /** The picker's button: "Ülke" and then the choice, or "Ülke seçin". */
-const picker = (page: Page) => page.getByRole("button", { name: /^Ülke / });
+const picker = (page: Page) => page.getByRole("button", { name: /^Ülke (?!listesi)/ });
 /** The names of the groups the chosen Ülke highlights, top to bottom. */
 const highlighted = (page: Page) =>
 	rates(page)
@@ -79,6 +79,8 @@ test("a Ziyaretçi picks an Ülke and sees every group it is in", async ({
 	await expect(page).toHaveURL(/\?ulke=MY/);
 	await expect(highlighted(page)).toHaveText([eu, leastDeveloped]);
 	await expect(highlighted(page).last()).toContainText("sentetik üyelik notu");
+	// Closed at first.
+	await expect(highlighted(page).first().getByRole("listitem")).toHaveCount(0);
 	await highlighted(page).first().getByText("Ülke listesi (2)").click();
 	await expect(highlighted(page).first().getByRole("listitem")).toHaveText([
 		"Almanya",
