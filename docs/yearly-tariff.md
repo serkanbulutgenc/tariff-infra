@@ -150,6 +150,10 @@ Read each dry run's report before importing. Do not deploy while a job runs.
   below the publish button: do it **before** publishing. Importing the tree again
   means importing the rates and items again.
 
+- [ ] Check the automatic links (Atıf) of the draft, and compare the Açıklamalar
+  listed as linked or unlinked by hand with the new notes:
+  `docker exec tariff-tariff-django-1 python manage.py report_atiflar --year <Y>`
+
 ## 5. Publish: not before 1 January
 
 Publishing makes `<Y>` public at once.

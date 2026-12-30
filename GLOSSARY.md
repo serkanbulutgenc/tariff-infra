@@ -62,6 +62,10 @@ _Avoid_: Numara, kod numarası
 Gümrük ve Ticaret Bakanlığı'nın belirli bir eşyanın tarife sınıflandırmasını belirleyen resmî kararı; BTB numarasıyla tanımlanır (örn. `TR350000260084`) ve bir ya da birden çok GTİP'e atıf yapar. Hiçbir Cetvel Sürümü'ne ait değildir; yalnızca atıf yaptığı tam Kod'un sayfasında gösterilir, üst Kodlarda toplanmaz.
 _Avoid_: RTI (yalnızca İngilizce karşılığı olarak anılır), bağlayıcı karar, tarife kararı
 
+**Atıf**:
+Bir Açıklama ya da Yazı metninde bir Bölüm'ün ya da Kodlu Düğüm'ün anılması (örn. `33.04`, "Fasıl 39", "XVI. Bölüm"). Site, hedefi Geçerli Sürüm'de bulunan Atıfı kendiliğinden bağlantıya çevirir; metnin kendisi değişmez. Yönetici yanlış eşleşen bir Atıfı bağlantısız bırakabilir.
+_Avoid_: Referans, kod linki; BTB'nin bir GTİP'e bağlanması bu anlamda Atıf değildir
+
 ### Kalem bilgileri
 
 **Açıklama**:
