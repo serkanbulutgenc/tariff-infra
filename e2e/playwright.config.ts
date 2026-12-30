@@ -19,7 +19,16 @@ export default defineConfig({
 				"publish.spec.ts",
 				"items.spec.ts",
 				"ulke.spec.ts",
+				"atif.spec.ts",
 			],
+			use: { ...devices["Desktop Chrome"] },
+		},
+		// Publishes a Yazı for a while, which yazilar.spec.ts would see on the home
+		// page.
+		{
+			name: "atif",
+			testMatch: "atif.spec.ts",
+			dependencies: ["chromium"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		// Writes into the current edition, and runs panel jobs as tarife.spec does:
