@@ -20,6 +20,7 @@ export default defineConfig({
 				"items.spec.ts",
 				"ulke.spec.ts",
 				"atif.spec.ts",
+				"yazi-list.spec.ts",
 			],
 			use: { ...devices["Desktop Chrome"] },
 		},
@@ -28,6 +29,13 @@ export default defineConfig({
 		{
 			name: "atif",
 			testMatch: "atif.spec.ts",
+			dependencies: ["chromium"],
+			use: { ...devices["Desktop Chrome"] },
+		},
+		// Publishes a Yazı for a while too.
+		{
+			name: "yazi-list",
+			testMatch: "yazi-list.spec.ts",
 			dependencies: ["chromium"],
 			use: { ...devices["Desktop Chrome"] },
 		},
@@ -51,7 +59,7 @@ export default defineConfig({
 		{
 			name: "outage",
 			testMatch: "outage.spec.ts",
-			dependencies: ["ulke"],
+			dependencies: ["ulke", "yazi-list"],
 			use: { ...devices["Desktop Chrome"] },
 		},
 		// Restarts the apps with membership off, after everything else.

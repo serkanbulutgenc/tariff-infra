@@ -139,10 +139,8 @@ test("a Yönetici writes, publishes, updates, unpublishes and deletes a Yazı", 
 	await expect(main.getByRole("heading", { level: 1 })).toHaveText("Yazılar");
 	// Ten to a page: found by title, whatever else has been saved meanwhile.
 	const search = main.getByRole("searchbox", { name: "Başlıkta ara" });
-	if (await search.isVisible()) {
-		await search.fill(String(stamp));
-		await search.press("Enter");
-	}
+	await search.fill(String(stamp));
+	await search.press("Enter");
 	const row = main.getByRole("row", { name: new RegExp(title) });
 	await expect(row).toContainText("Yayında değil");
 	await expectAccessible(page);

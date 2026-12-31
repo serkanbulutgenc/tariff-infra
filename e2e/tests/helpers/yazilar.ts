@@ -20,6 +20,8 @@ export type Seed = {
 	body?: string;
 	sourceUrl?: string;
 	codes?: string[];
+	/** Makes it a suggestion from the Resmî Gazete of that day. */
+	gazetteDate?: string;
 	/** The publication time, in minutes from now; later is newer. */
 	minutes?: number;
 };
@@ -36,7 +38,7 @@ const script = (seeds: Seed[]) =>
 		"    working = dict(copy)",
 		"    if state == 'edited':",
 		"        working.update(title=s['title'] + ' TASLAK BAŞLIK', body='GİZLİ TASLAK METNİ')",
-		"    yazi = Yazi.objects.create(slug=s['slug'], published_at=None if state == 'draft' else when, updated_at=when + datetime.timedelta(minutes=30) if state == 'updated' else None, **working)",
+		"    yazi = Yazi.objects.create(slug=s['slug'], published_at=None if state == 'draft' else when, updated_at=when + datetime.timedelta(minutes=30) if state == 'updated' else None, gazette_date=s.get('gazetteDate'), **working)",
 		"    if state in ('live', 'updated', 'edited'):",
 		"        PublishedYazi.objects.create(yazi=yazi, **copy)",
 	].join("\n");
