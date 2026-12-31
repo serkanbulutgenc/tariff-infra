@@ -2,6 +2,7 @@
 // by finger, and the editor's two buttons add a link or turn one off.
 import { expect, type Page, test } from "@playwright/test";
 import { logIn, shell } from "./helpers/panel";
+import { newYazi } from "./helpers/panel-yazi";
 import { seedYazilar } from "./helpers/yazilar";
 
 const slug = `atif-${Date.now()}`;
@@ -73,8 +74,7 @@ test("the editor's buttons turn a link off and add one", async ({ page }) => {
 	test.setTimeout(90_000);
 	await logIn(page, "atif");
 	await page.goto("/yonetim/yazilar", { waitUntil: "networkidle" });
-	await page.getByLabel("Yeni Yazı'nın başlığı").fill(`Atıf ${Date.now()}`);
-	await page.getByRole("button", { name: "Yazı oluştur" }).click();
+	await newYazi(page, `Atıf ${Date.now()}`);
 
 	const main = page.getByRole("main");
 	const body = main.getByLabel("Metin");
