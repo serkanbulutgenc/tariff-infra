@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectSignedInAs } from "./helpers/account";
+import { newYazi } from "./helpers/panel-yazi";
 
 const composeFile = fileURLToPath(
 	new URL("../../compose.local.yml", import.meta.url),
@@ -91,8 +92,7 @@ test("a Yönetici writes, publishes, updates, unpublishes and deletes a Yazı", 
 		.getByRole("navigation", { name: "Yönetim" })
 		.getByRole("link", { name: "Yazılar" })
 		.click();
-	await page.getByLabel("Yeni Yazı'nın başlığı").fill(title);
-	await page.getByRole("button", { name: "Yazı oluştur" }).click();
+	await newYazi(page, title);
 
 	const main = page.getByRole("main");
 	const slug = main.getByLabel("Adres (slug)");
@@ -136,6 +136,13 @@ test("a Yönetici writes, publishes, updates, unpublishes and deletes a Yazı", 
 	// Left before the timer: saved all the same.
 	await body.fill("Üçüncü metin");
 	await main.getByRole("link", { name: "Yazılara dön" }).click();
+	await expect(main.getByRole("heading", { level: 1 })).toHaveText("Yazılar");
+	// Ten to a page: found by title, whatever else has been saved meanwhile.
+	const search = main.getByRole("searchbox", { name: "Başlıkta ara" });
+	if (await search.isVisible()) {
+		await search.fill(String(stamp));
+		await search.press("Enter");
+	}
 	const row = main.getByRole("row", { name: new RegExp(title) });
 	await expect(row).toContainText("Yayında değil");
 	await expectAccessible(page);
@@ -149,7 +156,7 @@ test("a Yönetici writes, publishes, updates, unpublishes and deletes a Yazı", 
 	await expect.poll(() => textOf(body)).toBe("Üçüncü metin");
 	await main.getByRole("button", { name: "Sil", exact: true }).click();
 	await dialog.getByRole("button", { name: "Kalıcı olarak sil" }).click();
-	await expect(page).toHaveURL(/\/yonetim\/yazilar\/?$/);
+	await expect(page).toHaveURL(/\/yonetim\/yazilar\/?(\?.*)?$/);
 	await expect(main.getByRole("link", { name: title })).toHaveCount(0);
 
 	expect(problems).toEqual([]);
@@ -175,8 +182,7 @@ test("a Yönetici uploads a cover and an attachment, and they are served safely"
 	const stamp = Date.now();
 	await logIn(page, `yukleyen-${stamp}@example.com`);
 	await page.goto("/yonetim/yazilar", { waitUntil: "networkidle" });
-	await page.getByLabel("Yeni Yazı'nın başlığı").fill(`Dosyalar ${stamp}`);
-	await page.getByRole("button", { name: "Yazı oluştur" }).click();
+	await newYazi(page, `Dosyalar ${stamp}`);
 
 	const main = page.getByRole("main");
 	const body = main.getByLabel("Metin");
@@ -230,7 +236,7 @@ test("a Yönetici uploads a cover and an attachment, and they are served safely"
 		.getByRole("alertdialog")
 		.getByRole("button", { name: "Kalıcı olarak sil" })
 		.click();
-	await expect(page).toHaveURL(/\/yonetim\/yazilar\/?$/);
+	await expect(page).toHaveURL(/\/yonetim\/yazilar\/?(\?.*)?$/);
 
 	expect(problems).toEqual([]);
 });
